@@ -3,17 +3,20 @@ import { clamp, damp, smoothstep } from './shared.js';
 // Keyboard, mouse and gamepad, turned into the two control schemes.
 export class Input {
   constructor(canvas) {
-    this.k = new Set(); this.once = new Set(); this.gun = this.msl = false; this.mx = this.my = 0; this.canvas = canvas; this.locked = false;
+    this.k = new Set(); this.once = new Set(); this.gun = this.msl = false; this.mx = this.my = 0; this.canvas = canvas; this.locked = false; this.capture = false; this.edge = 0;
     this.touch = null; this.ff = 0; this.shown = { pitch: 0, roll: 0, yaw: 0 }; this.stick = { x: 0, y: 0 }; this.trim = { x: 0, y: 0 }; this.coll = 0; this.ped = 0; this.active = false;
     addEventListener('keydown', e => { if (!this.active) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) this.once.add(e.code); this.k.add(e.code); });
     addEventListener('keyup', e => this.k.delete(e.code)); addEventListener('blur', () => this.clear());
     canvas.addEventListener('mousedown', e => { if (!this.active || this.touch) return; if (!this.locked) this.lock(); if (e.button === 0) this.gun = true; if (e.button === 2) this.msl = true; if (e.button === 1) { this.once.add('KeyX'); e.preventDefault(); } this.drag = true; });
     addEventListener('mouseup', e => { if (e.button === 0) this.gun = false; this.drag = false; }); addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('mousemove', e => { if (this.active && (this.locked || this.drag)) { this.mx += e.movementX; this.my += e.movementY; } });
+    addEventListener('mousemove', e => { // A free pointer steers while it is over the game; resting it at the left or right edge keeps turning.
+      const over = e.target === canvas; this.edge = 0;
+      if (this.active && !this.touch && (this.locked || over)) { this.mx += e.movementX; this.my += e.movementY; const x = e.clientX / innerWidth; if (!this.locked) this.edge = x < .06 ? -1 + x / .06 : x > .94 ? (x - .94) / .06 : 0; } });
+    document.addEventListener('mouseleave', () => { this.edge = 0; });
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === canvas; if (was && !this.locked && this.onUnlock) this.onUnlock(); });
   }
-  lock() { if (this.touch) return; try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* drag to aim instead */ } }
-  clear() { this.k.clear(); this.gun = this.msl = false; this.touch?.release(); }
+  lock() { if (this.touch || !this.capture) return; try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* drag to aim instead */ } }
+  clear() { this.k.clear(); this.gun = this.msl = false; this.edge = 0; this.touch?.release(); }
   // Phones: in forward flight the torque pedals do nothing, so the nose stays steady for shooting.
   forwardFlight(h) { const f = -(h.vel.x * Math.sin(h.yaw) + h.vel.z * Math.cos(h.yaw)); this.ff = this.touch ? smoothstep(9, 14, f) : 0; return this.ff; }
   touchBeginner(aim, dt, h) {
@@ -45,7 +48,7 @@ export class Input {
   beginner(aim, dt, sens, h) {
     if (this.touch) return this.touchBeginner(aim, dt, h);
     const g = this.pad(), boost = this.k.has('ShiftLeft') || this.k.has('ShiftRight') || (g && g.lb > .5);
-    aim.yaw -= this.mx * .0021 * sens + this.ax('ArrowRight', 'ArrowLeft') * 1.3 * dt + (g ? g.rx * 2 * dt : 0);
+    aim.yaw -= this.mx * .0021 * sens + this.edge * 1.6 * dt + this.ax('ArrowRight', 'ArrowLeft') * 1.3 * dt + (g ? g.rx * 2 * dt : 0);
     aim.pitch = clamp(aim.pitch - this.my * .0021 * sens + this.ax('ArrowUp', 'ArrowDown') * .8 * dt - (g ? g.ry * 1.4 * dt : 0), -1.1, .75); this.mx = this.my = 0;
     const s = boost ? 78 : 46; this.shown = { pitch: this.ax('KeyW', 'KeyS'), roll: this.ax('KeyD', 'KeyA'), yaw: 0 }; return { fwd: clamp(this.ax('KeyW', 'KeyS') - (g ? g.ly : 0), -1, 1) * (this.k.has('KeyS') ? 26 : s), side: clamp(this.ax('KeyD', 'KeyA') + (g ? g.lx : 0), -1, 1) * 24, climb: clamp(this.ax('Space', 'KeyC') + (g ? g.a - g.b : 0), -1, 1) * 13, yaw: aim.yaw };
   }

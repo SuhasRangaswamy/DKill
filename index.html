@@ -11,6 +11,7 @@
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <canvas id="hud"></canvas>
+<button id="pausebtn" hidden aria-label="Pause game">❚❚ <span>PAUSE</span></button>
 
 <div id="touch" hidden>
   <div id="lookpad"></div>
@@ -61,6 +62,7 @@
   <div class="keys" data-keys="advanced" data-input="touch"><p>Left stick: throttle and torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Pedals switch off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
   <div class="keys" data-input="desk"><p><kbd>Left click</kbd> or <kbd>F</kbd> gun</p><p><kbd>Right click</kbd> or <kbd>G</kbd> missile</p><p><kbd>V</kbd> cockpit view (<kbd>Z</kbd> look around in advanced)</p><p><kbd>T</kbd> time of day</p><p>Land on a green helipad to repair and rearm.</p></div>
   <div data-input="touch"><h2>Motion sensor</h2><div class="row"><button data-set="tilt:on">Tilt to fly</button><button data-set="tilt:off">Two sticks</button></div></div>
+  <div data-input="desk"><h2>Mouse</h2><div class="row"><button data-set="mouse:free">Free pointer</button><button data-set="mouse:capture">Captured</button></div></div>
   <h2>Time of day</h2>
   <div class="row"><button data-set="time:0">Morning</button><button data-set="time:1">Midday</button><button data-set="time:2">Golden</button><button data-set="time:3">Overcast</button></div>
   <h2>Graphics</h2>

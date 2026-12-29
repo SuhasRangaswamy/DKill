@@ -62,8 +62,12 @@ Trees damage the helicopter, and in advanced mode flying into them at speed dest
 | Right click or `G` | Missile (needs a lock) |
 | `V` | Switch between chase view and cockpit view |
 | `Z` (hold) | Look around with the mouse (advanced, cockpit view) |
+
+The mouse pointer stays free so you can click the pause button. In beginner mode, rest the pointer at the left or right edge
+of the window to keep turning. If you prefer the game to capture the mouse, choose **Mouse: Captured** in the pause menu;
+then pause with `Esc` or `P`.
 | `T` | Change the time of day |
-| `Esc` or `P` | Pause: controls, control mode, time of day, graphics |
+| **❚❚ PAUSE** button (next to the minimap), `Esc` or `P` | Pause: controls, control mode, mouse, time of day, graphics |
 
 ### Beginner
 
@@ -193,6 +197,7 @@ Your best score is saved in the browser.
 | Problem | Fix |
 |---|---|
 | Low frame rate | Pause and set Graphics to Low. The game also lowers its resolution by itself when it runs slowly |
+| Picture looks soft or pixelated | Pause and set Graphics to High. When frames are slow the resolution drops to 70 % of the setting at most, and comes back when they are fast again |
 | A laptop uses the slower graphics chip | Windows Settings → System → Display → Graphics: set your browser to High performance, then restart it |
 | Stuck on the loading screen | Check the internet connection (three.js comes from a CDN) and the browser console |
 | "lacks floating-point textures" | Update the graphics driver, or use another browser |

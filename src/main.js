@@ -42,6 +42,7 @@ class Game {
     status('Filling the sky', .95); await breathe(); this.atmo = new Atmosphere(r); this.fx = new Particles();
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.camera.near = 10; sun.shadow.camera.far = 1200; sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; s.add(sun, sun.target);
     this.scene.environmentIntensity = 1; droneLibrary(); this.input = new Input(this.canvas); this.hud = new Hud($('hud')); this.snd = new Sound(); this.input.onUnlock = () => { if (this.state === 'play') this.pause(); };
+    this.input.capture = load('mouse', 'free') === 'capture'; $('pausebtn').onclick = e => { e.currentTarget.blur(); this.pause(); };
     this.cabin = new Cockpit(); if (isTouch) this.setupTouch();
     this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); addEventListener('resize', () => this.resize()); this.wireMenu();
     console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); $('load').hidden = true; $('menu').hidden = false; this.last = performance.now(); r.setAnimationLoop(() => this.frame());
@@ -53,8 +54,9 @@ class Game {
   }
   setHeli(type) { const old = this.heli; this.type = type; if (old) this.scene.remove(old.group); this.heli = new Heli(type, this.gltf[type]); this.scene.add(this.heli.group); this.respawn(true); }
   setTime(i) { this.timeI = (i + TIMES.length) % TIMES.length; const t = TIMES[this.timeI], el = t.el * Math.PI / 180, az = t.az * Math.PI / 180; U.uSunDir.value.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)); U.uCover.value = t.cover; U.uCamPos.value.set(0, 300, 0); this.terrain.bakeSun(); this.atmo.relight(this.scene, this.sun); this.fx.u.uSunCol.value.copy(this.atmo.sunColor); this.atmo.finalPass.uniforms.uExp.value = [1.7, 1.2, 2.3, 1.9][this.timeI]; save('time', this.timeI); }
-  applyQuality() { this.res = 1; const q = QUAL[this.quality]; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.resize(); }
-  resize() { const q = QUAL[this.quality], d = q.px * Math.min(devicePixelRatio || 1, 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); }
+  applyQuality() { this.res = 1; this.asWait = 0; this.asBackoff = 10; this.asRaised = false; const q = QUAL[this.quality]; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.resize(); }
+  // Phones have small, dense screens, so they may use more of their pixels.
+  resize() { const q = QUAL[this.quality], d = q.px * Math.min(devicePixelRatio || 1, isTouch ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); }
 
   ground = (x, z) => Math.max(this.terrain.surface(x, z), this.bases.deck(x, z));
   // What beginner mode must stay above when moving: ground, tree tops, base buildings.
@@ -70,13 +72,13 @@ class Game {
     const tc = this.input.touch; this.hud.say(this.mode === 'advanced' ? (tc ? 'Cold start. Follow flight school.' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Push the left stick up to lift off.' : 'Hold SPACE to lift off. Hunt the red contacts.'), '#ffc24b', 6);
   }
   play() { this.state = 'play'; this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('menu').hidden = $('pause').hidden = $('over').hidden = true; this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
-  pause() { if (this.state !== 'play') return; this.state = 'pause'; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); $('pause').hidden = false; }
+  pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); $('pause').hidden = false; }
   gameOver() { this.state = 'over'; this.playing = false; this.input.active = false; document.exitPointerLock?.(); this.snd.mute(true); const best = Math.max(+load('best', 0), this.score); save('best', best); $('final').textContent = `${this.score.toLocaleString()} points, ${this.kills} drones, threat level ${this.level}. Best: ${best.toLocaleString()}.`; $('over').hidden = false; }
   setMode(m) { this.mode = m; save('mode', m); const h = this.heli; if (this.state === 'pause') { this.input.coll = h.onGround ? 0 : clamp(h.thrust / (9.81 * h.t.power), 0, 1); this.input.trim.x = this.input.trim.y = 0; this.aim.yaw = h.yaw; this.aim.pitch = -.08; h.hold = null; if (m === 'beginner') h.engine = true; this.school = m === 'advanced' && h.onGround ? new School() : null; } else h.engine = m === 'beginner', h.rpm = h.engine ? 1 : 0; this.syncMenu(); }
 
-  syncMenu() { document.querySelectorAll('[data-set]').forEach(b => { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String({ mode: this.mode, heli: this.type, quality: this.quality, time: this.timeI, tilt: this.input.touch?.useTilt ? 'on' : 'off' }[k]) === v); }); const inp = isTouch ? 'touch' : 'desk'; document.querySelectorAll('[data-keys]').forEach(e => { e.hidden = e.dataset.keys !== this.mode || e.dataset.input !== inp; }); document.querySelectorAll('[data-input]:not([data-keys])').forEach(e => { e.hidden = e.dataset.input !== inp; }); $('best').textContent = (+load('best', 0)).toLocaleString(); }
+  syncMenu() { document.querySelectorAll('[data-set]').forEach(b => { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String({ mode: this.mode, heli: this.type, quality: this.quality, time: this.timeI, tilt: this.input.touch?.useTilt ? 'on' : 'off', mouse: this.input.capture ? 'capture' : 'free' }[k]) === v); }); const inp = isTouch ? 'touch' : 'desk'; document.querySelectorAll('[data-keys]').forEach(e => { e.hidden = e.dataset.keys !== this.mode || e.dataset.input !== inp; }); document.querySelectorAll('[data-input]:not([data-keys])').forEach(e => { e.hidden = e.dataset.input !== inp; }); $('best').textContent = (+load('best', 0)).toLocaleString(); }
   wireMenu() {
-    document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); if (k === 'mode') this.setMode(v); if (k === 'heli') { save('heli', v); this.setHeli(v); } if (k === 'quality') { this.quality = v; save('quality', v); this.applyQuality(); } if (k === 'time') this.setTime(+v); if (k === 'tilt') { this.input.touch.useTilt = v === 'on'; save('tilt', v); if (v === 'on') this.input.touch.enable(); } this.syncMenu(); }));
+    document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); if (k === 'mode') this.setMode(v); if (k === 'heli') { save('heli', v); this.setHeli(v); } if (k === 'quality') { this.quality = v; save('quality', v); this.applyQuality(); } if (k === 'time') this.setTime(+v); if (k === 'mouse') { this.input.capture = v === 'capture'; save('mouse', v); } if (k === 'tilt') { this.input.touch.useTilt = v === 'on'; save('tilt', v); if (v === 'on') this.input.touch.enable(); } this.syncMenu(); }));
     $('go').onclick = () => this.start(); $('resume').onclick = () => this.play(); $('again').onclick = () => this.start(); $('quit').onclick = $('tomenu').onclick = () => { this.state = 'menu'; this.playing = false; $('pause').hidden = $('over').hidden = true; $('menu').hidden = false; for (const d of this.drones) this.scene.remove(d.mesh); this.drones = []; this.sites = []; this.respawn(true); this.syncMenu(); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); }); this.syncMenu();
   }
@@ -164,6 +166,10 @@ class Game {
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   }
+  pauseButton() {                      // desktop; phones have their own in the touch controls
+    const b = $('pausebtn'); b.hidden = this.state !== 'play' || !!this.input.touch;
+    if (!b.hidden) b.style.left = 30 + 168 * clamp(Math.min(innerWidth / 1280, innerHeight / 720), .72, 1.25) + 'px';     // beside the minimap
+  }
   touchUi() {
     const T = this.input.touch; if (!T) return; const play = this.state === 'play'; $('touch').hidden = !play; document.body.classList.toggle('playing', play);
     if (!play) return;
@@ -216,13 +222,21 @@ class Game {
     const s = h.shake * .02; if (s > 1e-4) { c.rotateX(rr(s)); c.rotateY(rr(s)); } const f = inside ? (c.aspect < 1.2 ? 82 : 72) : 62 + clamp(h.speed - 40, 0, 40) * .2; if (Math.abs(c.fov - f) > .05) { c.fov = damp(c.fov, f, inside ? 12 : 2, dt); c.updateProjectionMatrix(); }
   }
   frame() {
-    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000); this.ms = lerp(this.ms || 16, now - this.last, .05); this.last = now; if (this.state === 'pause' && !this.once) return; this.once = false; if (this.input.touch && this.state === 'play' && innerHeight > innerWidth) return;   // held upright: wait
+    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000); this.ms = lerp(this.ms || 16, Math.min(now - this.last, 100), .05); this.last = now; if (this.state === 'pause' && !this.once) return; this.once = false; if (this.input.touch && this.state === 'play' && innerHeight > innerWidth) return;   // held upright: wait
     this.autoScale(dt); this.tick(dt); this.render();
   }
   // Hold a playable frame rate on slow graphics chips by rendering fewer pixels.
   autoScale(dt) {
     if (this.state !== 'play' || document.hidden) { this.asT = 0; return; } this.asT = (this.asT || 0) + dt; if (this.asT < 2.5) return; this.asT = 0;
-    const r = this.ms > 27 ? Math.max(.5, this.res - .12) : this.ms < 14 ? Math.min(1, this.res + .08) : this.res; if (Math.abs(r - this.res) > .01) { this.res = r; this.resize(); }
+    // A 60 Hz screen never draws a frame faster than 16.7 ms, so anything under 18 ms has to count as room to spare.
+    this.asWait = Math.max(0, (this.asWait || 0) - 2.5);
+    let r = this.res;
+    if (this.ms > 27) {
+      r = Math.max(.7, this.res - .1);
+      if (this.asRaised) { this.asWait = this.asBackoff || 10; this.asBackoff = Math.min(160, this.asWait * 2); }   // the last step up was too much
+      this.asRaised = false;
+    } else if (this.ms < 18 && !this.asWait && this.res < 1) { r = Math.min(1, this.res + .1); this.asRaised = true; }
+    if (Math.abs(r - this.res) > .01) { this.res = r; this.resize(); }
   }
   tick(dt) {
     this.frameDt = dt; U.uTime.value += dt; this.time += dt; const I = this.input;
@@ -244,7 +258,7 @@ class Game {
       if (this.mode === 'beginner') { const d = this.aim.yaw - h.yaw; look = this.headQ ||= new THREE.Quaternion(); look.copy(h.q).multiply(_q.setFromEuler(_e.set(clamp(this.aim.pitch * .6, -.4, .3) - .14, Math.atan2(Math.sin(d), Math.cos(d)), 0, 'YXZ'))); }
       this.cabin.update(this.frameDt || .016, this, c, this.atmo.finalPass.uniforms.uExp.value, look); over = this.cabin;
     }
-    this.fx.flush(); this.atmo.render(this.scene, c, this.fx, over); this.hud.draw(this); this.touchUi();
+    this.fx.flush(); this.atmo.render(this.scene, c, this.fx, over); this.hud.draw(this); this.touchUi(); this.pauseButton();
   }
 }
 
