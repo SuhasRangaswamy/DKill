@@ -18,6 +18,7 @@ button:hover { background: rgba(238, 244, 241, .14); }
 button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 button[aria-pressed="true"] { border-color: var(--amber); background: rgba(255, 194, 75, .14); }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cards .wide { grid-column: 1 / -1; }
 .cards b, .cards span { display: block; }
 .cards span { font-size: 13px; color: var(--mute); margin-top: 3px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }

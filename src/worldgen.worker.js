@@ -1,4 +1,4 @@
-// Builds the world's heightmap off the main thread: noise mountains -> hydraulic erosion -> detail -> helipads.
+// Builds the world's heightmap off the main thread: noise mountains -> hydraulic erosion -> detail -> air bases.
 // Everything is periodic, so the 16 km world tiles seamlessly and the player can fly forever.
 const WORLD = 16384, N = 1024, N2 = 2048, WATER = 40;
 
@@ -91,7 +91,7 @@ function thermal(h, talus, iters) {
 const say = (t, p) => postMessage({ progress: t, p });
 
 // The finished world is kept in IndexedDB. Raise VERSION whenever this file changes the terrain.
-const VERSION = 'world-1';
+const VERSION = 'world-2';
 const idb = (mode, fn) => new Promise(ok => {
   try {
     const o = indexedDB.open('dkill', 1); o.onupgradeneeded = () => o.result.createObjectStore('w'); o.onerror = () => ok(null);
@@ -99,6 +99,7 @@ const idb = (mode, fn) => new Promise(ok => {
   } catch { ok(null); }
 });
 
+const RUN = { half: 550, z: -130 };             // must match RUNWAY in base.js
 onmessage = async () => {
   const kept = await idb('readonly', s => s.get(VERSION));
   if (kept?.height && kept?.attr) { postMessage(kept, [kept.height.buffer, kept.attr.buffer]); return; }
@@ -134,7 +135,7 @@ onmessage = async () => {
     H[j * N2 + i] = z + st * ((ridged(i / N2 + z * 3e-5, j / N2, 128, 4, 77) - .45) * 46 + (ridged(i / N2, j / N2 + z * 5e-5, 400, 2, 55) - .4) * 11);
   }
 
-  say('Siting helipads', .75);
+  say('Levelling runways', .75);
   const c2 = WORLD / N2, M2 = N2 - 1, at = (i, j) => H[(j & M2) * N2 + (i & M2)];
   const cand = [];
   for (let k = 0; k < 9000; k++) {
@@ -147,19 +148,40 @@ onmessage = async () => {
     for (let a = 0; a < 12; a++) view = Math.max(view, at(Math.round(i + 260 * Math.cos(a * .5236)), Math.round(j + 260 * Math.sin(a * .5236))));
     if (mn > WATER + 6) cand.push({ i, j, s: (mx - mn) - Math.min(view, 1300) * .012 });
   }
+  // Every base has a runway. Its frame: x along the runway, the helipad at the origin, the runway centre line at z = RUN.z.
+  // Try 16 directions at each promising site and keep the one that needs least digging and has open air beyond both ends.
+  cand.sort((a, b) => a.s - b.s); cand.length = Math.min(cand.length, 1500);
+  const world = (p, r, x, z) => at(Math.round(p.i + (x * Math.cos(r) + z * Math.sin(r)) / c2), Math.round(p.j + (-x * Math.sin(r) + z * Math.cos(r)) / c2));
+  for (const c of cand) {
+    let best = 1e9;
+    for (let k = 0; k < 16; k++) {
+      const r = k * Math.PI / 8; let s = 0, n = 0, dig = 0;
+      for (let x = -RUN.half; x <= RUN.half; x += 70) for (const z of [RUN.z - 40, RUN.z + 40]) { s += world(c, r, x, z); n++; }
+      const y = Math.max(WATER + 6, s / n);
+      for (let x = -RUN.half; x <= RUN.half; x += 70) for (const z of [RUN.z - 40, RUN.z + 40, 0]) dig += Math.abs(world(c, r, x, z) - y) / n;
+      let wall = 0;
+      for (const e of [1, -1]) for (let d = 150; d < 3600; d += 90) for (const z of [-60, 60]) wall = Math.max(wall, (world(c, r, e * (RUN.half + d), RUN.z + z) - y - 4) / d * (e > 0 ? 1 : .7));
+      const q = dig + Math.max(0, wall - .035) * 420; if (q < best) { best = q; c.rot = r; c.y = y; c.wall = wall; c.dig = dig; }
+    }
+    c.s = c.s * .35 + best;
+  }
   cand.sort((a, b) => a.s - b.s);
   const pads = [], wrap = d => Math.abs(((d + N2 * 1.5) % N2) - N2 / 2);
   for (const c of cand) {
     if (pads.length >= 6) break;
     if (pads.every(p => Math.hypot(wrap(p.i - c.i), wrap(p.j - c.j)) > 520)) pads.push(c);
   }
+  // distance in metres from the levelled area: a disc round the helipad and a strip along the runway
+  const apart = (p, i, j, disc, long, wide) => {
+    const dx = (((i - p.i + N2 * 1.5) % N2) - N2 / 2) * c2, dz = (((j - p.j + N2 * 1.5) % N2) - N2 / 2) * c2, x = dx * Math.cos(p.rot) - dz * Math.sin(p.rot), z = dx * Math.sin(p.rot) + dz * Math.cos(p.rot);
+    return Math.min(Math.hypot(x, z) - disc, Math.hypot(Math.max(0, Math.abs(x) - RUN.half - long), Math.max(0, Math.abs(z - RUN.z) - wide)));
+  };
   for (const p of pads) {
-    let s = 0, n = 0;
-    for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) { s += at(p.i + x, p.j + y); n++; }
-    p.y = s / n;
-    for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) {
-      const d = Math.hypot(x, y) * c2, k = 1 - smooth(85, 230, d), o = ((p.j + y) & M2) * N2 + ((p.i + x) & M2);
-      H[o] += (p.y - H[o]) * k;
+    const q = Math.ceil((RUN.half + 620) / c2);
+    for (let y = -q; y <= q; y++) for (let x = -q; x <= q; x++) {
+      const d = Math.max(0, apart(p, p.i + x, p.j + y, 88, 90, 52)); if (d > 480) continue;
+      const o = ((p.j + y) & M2) * N2 + ((p.i + x) & M2), e = H[o] - p.y, side = Math.min(470, 90 + Math.abs(e) * 3.2);     // deep cuts get long, gentle sides
+      H[o] = p.y + e * smooth(0, side, d);
     }
   }
 
@@ -172,11 +194,11 @@ onmessage = async () => {
     const curv = z - (at(i - 5, j) + at(i + 5, j) + at(i, j - 5) + at(i, j + 5)) * .25;
     const u = i / N2, v = j / N2, cl = fbm(u, v, 22, 4, 200);
     let f = smooth(-.22, .12, cl) * smooth(WATER + 3, WATER + 12, z) * (1 - smooth(620, 900, z + cl * 260)) * smooth(.70, .82, l);
-    for (const p of pads) f *= smooth(95, 175, Math.hypot(wrap(i - p.i), wrap(j - p.j)) * c2);
+    for (const p of pads) if (f) f *= smooth(8, 80, apart(p, i, j, 92, 330, 62));
     A[o * 4] = Math.round(nx * 127 + 128); A[o * 4 + 1] = Math.round(nz * 127 + 128);
     A[o * 4 + 2] = Math.round(f * 255); A[o * 4 + 3] = Math.max(0, Math.min(255, 128 + curv * 6));
   }
-  const out = { height: H, attr: A, pads: pads.map(p => ({ x: p.i * c2, z: p.j * c2, y: p.y })) };
+  const out = { height: H, attr: A, pads: pads.map(p => ({ x: p.i * c2, z: p.j * c2, y: p.y, rot: p.rot })), sites: pads.map(p => [p.dig, p.wall, p.y]) };
   await idb('readwrite', s => { s.clear(); return s.put(out, VERSION); });
   postMessage(out, [H.buffer, A.buffer]);
 };

@@ -6,6 +6,7 @@ const G = 9.81, SKID = -2.0;
 export const TYPES = {
   viper: { file: 'viper.glb', name: 'AH-1Z VIPER', role: 'Attack', hp: 100, gun: 750, msl: 8, agility: 1.15, power: 2.05, drag: 1, muzzles: [[0, -1.35, -6.2]], rate: 11, dmg: 9, desc: 'Fast and nimble. Chin 20 mm cannon, 8 guided missiles.' },
   venom: { file: 'venom.glb', name: 'UH-1Y VENOM', role: 'Utility', hp: 160, gun: 1600, msl: 4, agility: .92, power: 1.95, drag: 1.25, muzzles: [[1.75, -.9, -1.6], [-1.75, -.9, -1.6]], rate: 20, dmg: 5.5, desc: 'Tough and steady. Twin door miniguns, 4 guided missiles.' },
+  mustang: { file: 'mustang.glb', name: 'P-51D MUSTANG', role: 'Fighter', fixed: true, hp: 110, gun: 1880, msl: 0, muzzles: [2.20, 2.42, 2.64].flatMap(x => [[-x, -.31, -.75], [x, -.31, -.75]]), rate: 72, dmg: 3.4, desc: 'Fast. Six .50 calibre guns, no missiles. Needs a runway.' },
 };
 const SKIDS = [[-1.3, SKID, -2.2], [1.3, SKID, -2.2], [-1.3, SKID, 1.7], [1.3, SKID, 1.7]].map(a => new THREE.Vector3(...a));
 const HARD = [[0, -.7, -4.7], [0, .2, 8.8], [0, -1.2, 0]].map(a => new THREE.Vector3(...a));

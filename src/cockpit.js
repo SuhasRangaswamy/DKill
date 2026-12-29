@@ -1,65 +1,17 @@
-// First-person cockpits, modelled in code in real metres with the pilot's eye at the origin (nose is -Z).
-// Layout follows published descriptions and photos:
-//   AH-1Z: tandem, pilot in the rear seat, two large displays and one small dual-function display per seat,
-//          narrow framed canopy, gunner ahead.
-//   UH-1Y: side by side, pilot on the right, two large displays per pilot, two small ones in the middle,
-//          keypad, switch-covered centre pedestal and overhead console.
-// Drawn in its own pass with a short near plane, on top of the finished world image.
+// First-person view. The interiors are modelled in Blender (assets/src/cockpits) in the same metres as the aircraft, after photographs:
+//   AH-1Z: the pilot sits in the rear seat behind a deep hood with two large displays and one small one; side-stick controls.
+//   UH-1Y: side by side, pilot on the right; two large displays each, two small ones in the middle, keyboards, pedestal, overhead panel.
+//   P-51D: K-14 gunsight above a black panel of round gauges, green tub, throttle quadrant on the left.
+// Drawn in its own pass with a short near plane, on top of the finished world image, through the same eye and the same head
+// direction as the world, so the window frames and the sight stay where they belong.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, clamp } from './shared.js';
+import { U, clamp, patch } from './shared.js';
+import { propDisc } from './plane.js';
 
-export const EYE = { viper: new THREE.Vector3(0, .78, -1.85), venom: new THREE.Vector3(.55, .62, -2.35) };
-
-const FRAME = 0x262a2d, PANEL = 0x141618, BLACK = 0x0a0b0c, KNOB = 0x53585c, SKIN = 0x8f989c, SEAT = 0x3b4034, CUSHION = 0x4d6150,
-  SUIT = 0x55573f, GLOVE = 0x1d1c19, HELMET = 0x6b705c, VISOR = 0x07090b, RED = 0xa82a18, YELLOW = 0xc79a1a, GRIP = 0x151515;
-
-class Parts {
-  constructor() { this.list = []; this.seed = 3; }
-  rnd() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; }
-  add(geo, color, p = [0, 0, 0], r = [0, 0, 0]) {
-    const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv');
-    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(1, 1, 1)));
-    const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.list.push(g); return this;
-  }
-  box(w, h, d, c, p, r) { return this.add(new THREE.BoxGeometry(w, h, d), c, p, r); }
-  ball(R, c, p) { return this.add(new THREE.SphereGeometry(R, 16, 12), c, p); }
-  cyl(r, h, c, p, rot) { return this.add(new THREE.CylinderGeometry(r, r, h, 12), c, p, rot); }
-  rod(a, b, r, c) {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length();
-    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L)));
-    return this.add(new THREE.CylinderGeometry(r, r, L, 8), c, A.add(B).multiplyScalar(.5).toArray(), [e.x, e.y, e.z]);
-  }
-  path(points, r, c) { for (let i = 1; i < points.length; i++) { this.rod(points[i - 1], points[i], r, c); this.ball(r, c, points[i]); } return this; }
-  // rows of switches and knobs on a flat surface at height y
-  switches(x, y, z, w, d, nx, nz) {
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const px = x - w / 2 + (i + .5) * w / nx, pz = z - d / 2 + (j + .5) * d / nz, k = this.rnd();
-      if (k < .5) this.cyl(.007, .018, KNOB, [px, y + .009, pz]); else if (k < .9) this.box(.018, .01, .012, k < .86 ? 0x8d9396 : RED, [px, y + .005, pz]);
-      else this.cyl(.013, .012, BLACK, [px, y + .006, pz]);
-    }
-    return this;
-  }
-  mesh(mat) { return new THREE.Mesh(mergeGeometries(this.list), mat); }
-}
-
-function seat(P0, x, z, cushion, dy = 0) {
-  const P = new Parts();
-  P.box(.46, .09, .44, cushion, [x, -.93, z]).box(.48, .80, .09, SEAT, [x, -.54, z + .27], [-.12, 0, 0]).box(.36, .60, .04, cushion, [x, -.57, z + .215], [-.12, 0, 0])
-    .box(.26, .18, .09, SEAT, [x, -.03, z + .33]);
-  for (const s of [-1, 1]) P.box(.05, .70, .14, FRAME, [x + s * .25, -.57, z + .26], [-.12, 0, 0]).box(.05, .12, .46, FRAME, [x + s * .25, -.93, z]);
-  for (const g of P.list) { g.translate(0, dy, 0); P0.list.push(g); }
-}
-function crew(P0, x, z, dy = 0) {               // a crew member seen from behind or beside
-  const P = new Parts();
-  P.ball(.14, HELMET, [x, -.13, z]).box(.2, .07, .06, VISOR, [x, -.13, z - .12]).box(.42, .42, .24, SUIT, [x, -.47, z + .03]).box(.5, .13, .2, SUIT, [x, -.33, z + .03]);
-  for (const s of [-1, 1]) P.rod([x + s * .23, -.34, z], [x + s * .22, -.66, z - .12], .055, SUIT).rod([x + s * .22, -.66, z - .12], [x + s * .06, -.62, z - .4], .045, SUIT);
-  for (const g of P.list) { g.translate(0, dy, 0); P0.list.push(g); }
-}
-function legs(P, x) {
-  for (const s of [-1, 1]) P.rod([x + s * .1, -.86, .02], [x + s * .17, -.73, -.40], .072, SUIT).rod([x + s * .17, -.73, -.40], [x + s * .15, -1.12, -.66], .055, SUIT);
-}
+// The eye, right / up / back from the aircraft's origin, and how far below it the Blender model's zero lies.
+export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), mustang: new THREE.Vector3(0, .775, .87) };
+const DROP = { viper: -2, venom: -2, mustang: 0 };
+export const TILT = { viper: -.15, venom: -.17, mustang: -.13 };             // the head rests a little below the horizon, so the panel shows
 
 // Screens: each is a small canvas redrawn from the live flight data.
 const G = '#7dffa6', W = '#e8f2ee', A = '#ffc24b', R = '#ff5a45', C = '#63d7ff';
@@ -67,7 +19,7 @@ function text(g, t, x, y, col = G, s = 18, al = 'center') { g.fillStyle = col; g
 function line(g, x0, y0, x1, y1, col = G, w = 2) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
 const PAGES = {
   flight(g, w, h, s) {                          // attitude, speed, height, heading
-    const cx = w / 2, cy = h * .46, k = h * .9;
+    const cx = w / 2, cy = h * .46, k = h * .62;
     g.save(); g.translate(cx, cy); g.rotate(-s.roll); const y = s.pitch * k;
     g.fillStyle = '#1b5d8f'; g.fillRect(-w, -h * 2 + y, w * 2, h * 2); g.fillStyle = '#6e4a24'; g.fillRect(-w, y, w * 2, h * 2); line(g, -w, y, w, y, W, 2);
     for (let a = -30; a <= 30; a += 10) if (a) { const q = y - a * Math.PI / 180 * k; line(g, -w * .14, q, w * .14, q, W, 1.5); text(g, String(a), w * .2, q, W, 12); }
@@ -100,119 +52,118 @@ const PAGES = {
     g.save(); g.translate(w / 2, h / 2); g.rotate(-s.roll); const y = s.pitch * h; g.fillStyle = '#1b5d8f'; g.fillRect(-w, -h * 2 + y, w * 2, h * 2); g.fillStyle = '#6e4a24'; g.fillRect(-w, y, w * 2, h * 2); line(g, -w, y, w, y, W, 2); g.restore();
     line(g, w * .25, h / 2, w * .75, h / 2, A, 4); text(g, 'STBY', w / 2, h - 14, W, 14);
   },
-  altimeter(g, w, h, s) {
-    text(g, 'ALT FT', w / 2, h * .2, C, 16); text(g, Math.round(s.alt * 3.281), w / 2, h * .46, W, 34); text(g, (s.vs >= 0 ? '+' : '') + Math.round(s.vs * 196.85 / 50) * 50 + ' FPM', w / 2, h * .74, G, 17);
-  },
+  p51,
 };
+
+
+// --- P-51D instrument panel. Positions in metres from the panel centre, as in build_cockpits.py.
+const PW = .60, PH = .385, INK = '#efe6c8', DEG = Math.PI / 180;
+// name: x, y, radius, [first angle, last angle] clockwise from 12 o'clock, [first value, last value], labels
+const DIALS = {
+  compass: [-.168, .120, .046], clock: [-.089, .121, .031], suction: [.083, .121, .033, [-140, 140], [0, 10], [0, 2, 4, 6, 8, 10], 'SUCTION'],
+  manifold: [.162, .121, .046, [-150, 150], [10, 75], [10, 20, 30, 40, 50, 60, 70], 'MANIFOLD'], airspeed: [-.232, .001, .045, [-170, 165], [0, 700], [50, 100, 150, 200, 300, 400, 500, 600, 700], 'M.P.H.'],
+  gyro: [-.108, .004, .043], horizon: [.018, .000, .051], coolant: [.146, .034, .031, [-140, 140], [0, 150], [0, 50, 100, 150], 'COOLANT'], rpm: [.234, .001, .045, [-150, 150], [0, 45], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45], 'R.P.M.'],
+  carb: [.146, -.047, .031, [-140, 140], [-70, 150], [-50, 0, 50, 100, 150], 'CARB AIR'], altimeter: [-.233, -.106, .045, [0, 360], [0, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 'ALTITUDE'],
+  turn: [-.111, -.137, .043], climb: [.017, -.137, .043, [-90 - 160, -90 + 160], [-6, 6], [-6, -4, -2, 0, 2, 4, 6], 'CLIMB'], oxygen: [.131, -.137, .040, [-140, 140], [0, 500], [0, 100, 200, 300, 400, 500], 'OXYGEN'], engine: [.230, -.107, .045],
+};
+let dialFace = null;
+function faces(w, h) {                          // the parts of the panel that never change, drawn once
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }), k = w / PW; g.fillStyle = '#17191a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},.05)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  const P = (x, y) => [w / 2 + x * k, h / 2 - y * k];
+  for (const n in DIALS) {
+    const [x, y, r, A, V, L, name] = DIALS[n], [cx, cy] = P(x, y), R = r * k; g.fillStyle = '#060707'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+    if (!A) continue; const at = v => (A[0] + (v - V[0]) / (V[1] - V[0]) * (A[1] - A[0])) * DEG, tick = (v, a, b, wd, col = INK) => { const q = at(v), s = Math.sin(q), co = -Math.cos(q); line(g, cx + s * R * a, cy + co * R * a, cx + s * R * b, cy + co * R * b, col, wd); };
+    const minor = (V[1] - V[0]) / (n === 'altimeter' ? 50 : n === 'airspeed' ? 35 : n === 'rpm' ? 45 : 24); for (let v = V[0]; v <= V[1] + 1e-6; v += minor) tick(v, .84, .93, 1.4);
+    for (const v of L) { tick(v, .76, .94, 3); const q = at(v); text(g, n === 'climb' ? Math.abs(v) : v, cx + Math.sin(q) * R * .58, cy - Math.cos(q) * R * .58, INK, R * (n === 'altimeter' ? .30 : .20)); }
+    const arc = (a, b, col) => { g.strokeStyle = col; g.lineWidth = R * .07; g.beginPath(); g.arc(cx, cy, R * .95, at(a) - Math.PI / 2, at(b) - Math.PI / 2); g.stroke(); };
+    if (n === 'manifold') { arc(26, 36, '#2f9a4a'); arc(60, 62, '#c33'); } if (n === 'coolant') { arc(100, 110, '#2f9a4a'); arc(120, 122, '#c33'); } if (n === 'rpm') { arc(16, 24, '#2f9a4a'); arc(30, 30.8, '#c33'); } if (n === 'airspeed') { arc(100, 165, '#c9b040'); arc(505, 512, '#c33'); }
+    if (name) text(g, name, cx, cy + R * (n === 'climb' ? -.24 : .34), INK, R * .15);
+  }
+  const [ex, ey] = P(.230, -.107), R = .045 * k; line(g, ex - R * .9, ey, ex + R * .9, ey, '#555', 2); line(g, ex, ey, ex, ey + R * .92, '#555', 2);
+  text(g, 'OIL °C', ex, ey - R * .24, INK, R * .15); text(g, 'OIL', ex - R * .46, ey + R * .3, INK, R * .15); text(g, 'FUEL', ex + R * .46, ey + R * .3, INK, R * .15);
+  g.strokeStyle = INK; g.lineWidth = 2; for (const [q, a, b] of [[0, 200, 340], [-.46, 110, 250], [.46, -70, 70]]) { g.beginPath(); g.arc(ex + q * R * (q ? 1.05 : 0), ey + (q ? R * .42 : 0), R * (q ? .36 : .78), a * DEG, b * DEG); g.stroke(); }
+  return c;
+}
+function p51(g, w, h, s) {
+  dialFace ||= faces(w, h); g.drawImage(dialFace, 0, 0); const k = w / PW, spot = n => { const [x, y, r] = DIALS[n]; return [w / 2 + x * k, h / 2 - y * k, r * k]; };
+  const hand = (cx, cy, R, a, len = .78, wd = .07, col = '#f6f1de') => { g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(-R * wd, R * .18); g.lineTo(-R * wd * .7, -R * len * .75); g.lineTo(0, -R * len); g.lineTo(R * wd * .7, -R * len * .75); g.lineTo(R * wd, R * .18); g.fill(); g.restore(); };
+  const cap = (cx, cy, R) => { g.fillStyle = '#1b1c1d'; g.beginPath(); g.arc(cx, cy, R * .12, 0, 7); g.fill(); };
+  const dial = (n, v) => { const [cx, cy, R] = spot(n), A = DIALS[n][3], V = DIALS[n][4]; hand(cx, cy, R, (A[0] + (clamp(v, V[0], V[1]) - V[0]) / (V[1] - V[0]) * (A[1] - A[0])) * DEG); cap(cx, cy, R); };
+  dial('airspeed', s.speed * 2.237); dial('manifold', 14 + s.coll * 47 * s.engine + (1 - s.engine) * 15); dial('rpm', s.rpm * 30); dial('climb', s.vs * .19685); dial('suction', s.rpm > .2 ? 4.2 : 0); dial('coolant', 20 + s.warm * 85); dial('carb', 18 + s.warm * 12); dial('oxygen', 400);
+  { const [x, y, R] = spot('altimeter'), f = Math.max(0, s.alt * 3.281); hand(x, y, R, f / 10000 * 2 * Math.PI, .48, .10); hand(x, y, R, f / 1000 * 2 * Math.PI, .82, .06); cap(x, y, R); }
+  { const [x, y, R] = spot('clock'), d = new Date(); g.strokeStyle = INK; for (let i = 0; i < 12; i++) { const a = i * 30 * DEG; line(g, x + Math.sin(a) * R * .78, y - Math.cos(a) * R * .78, x + Math.sin(a) * R * .92, y - Math.cos(a) * R * .92, INK, i % 3 ? 1.5 : 3); } hand(x, y, R, (d.getHours() % 12 + d.getMinutes() / 60) * 30 * DEG, .5, .08); hand(x, y, R, d.getMinutes() * 6 * DEG, .8, .05); }
+  const card = (n, a, marks) => { const [x, y, R] = spot(n); g.save(); g.translate(x, y); g.rotate(a); for (let i = 0; i < 36; i++) { const q = i * 10 * DEG; line(g, Math.sin(q) * R * (i % 3 ? .82 : .74), -Math.cos(q) * R * (i % 3 ? .82 : .74), Math.sin(q) * R * .92, -Math.cos(q) * R * .92, INK, i % 3 ? 1.3 : 2.6); if (i % 3 === 0) { g.save(); g.rotate(q); text(g, marks[i] || i, 0, -R * .58, INK, R * .24); g.restore(); } } g.restore(); return [x, y, R]; };
+  { const [x, y, R] = card('compass', 0, { 0: 'N', 9: 'E', 18: 'S', 27: 'W' }); hand(x, y, R, s.heading * DEG, .84, .05); hand(x, y, R, s.heading * DEG + Math.PI, .7, .05); cap(x, y, R); }
+  { const [x, y, R] = card('gyro', -s.heading * DEG, { 0: 'N', 9: 'E', 18: 'S', 27: 'W' }); line(g, x, y - R * .95, x, y - R * .45, '#f3c24b', 3); }
+  { const [x, y, R] = spot('horizon'); g.save(); g.beginPath(); g.arc(x, y, R * .93, 0, 7); g.clip(); g.translate(x, y); g.rotate(-s.roll); const q = clamp(s.pitch * R * 1.5, -R * .7, R * .7); g.fillStyle = '#20262a'; g.fillRect(-R * 2, -R * 2, R * 4, R * 2 + q); g.fillStyle = '#050606'; g.fillRect(-R * 2, q, R * 4, R * 2); line(g, -R, q, R, q, INK, 4); for (const a of [-60, -30, 0, 30, 60]) line(g, Math.sin(a * DEG) * R * .8, -Math.cos(a * DEG) * R * .8, Math.sin(a * DEG) * R * .92, -Math.cos(a * DEG) * R * .92, INK, 3); g.restore(); line(g, x - R * .42, y, x - R * .12, y, '#f3c24b', 4); line(g, x + R * .12, y, x + R * .42, y, '#f3c24b', 4); line(g, x, y - R * .93, x, y - R * .74, '#f3c24b', 3); }
+  { const [x, y, R] = spot('turn'); text(g, 'L', x - R * .6, y - R * .45, INK, R * .24); text(g, 'R', x + R * .6, y - R * .45, INK, R * .24); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(x - R * .55, y + R * .34); g.quadraticCurveTo(x, y + R * .62, x + R * .55, y + R * .34); g.moveTo(x - R * .55, y + R * .56); g.quadraticCurveTo(x, y + R * .84, x + R * .55, y + R * .56); g.stroke(); const b = clamp(s.slip * 4, -1, 1); g.fillStyle = '#f6f1de'; g.beginPath(); g.arc(x + b * R * .45, y + R * (.59 - b * b * .12), R * .1, 0, 7); g.fill(); hand(x, y + R * .1, R, clamp(s.turn * 4, -.9, .9), .85, .07); }
+  { const [x, y, R] = spot('engine'); hand(x, y, R, (-70 + s.warm * 70) * DEG, .66, .05); hand(x - R * .48, y + R * .42, R * .5, (-20 - s.rpm * 80) * DEG, .7, .1); hand(x + R * .48, y + R * .42, R * .5, 60 * DEG, .7, .1); }
+}
 
 export class Cockpit {
   constructor() {
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(75, 1, .03, 30);
-    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.hemi = new THREE.HemisphereLight(0xbcd4ff, 0x4a4438, 1.2);
-    this.scene.add(this.sun, this.sun.target, this.hemi); this.scene.environmentIntensity = .7;
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .15 });
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(72, 1, .03, 60);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(1024, 1024); s.bias = -.0006; s.normalBias = .006; const k = s.camera; k.left = k.bottom = -2.2; k.right = k.top = 2.2; k.near = .5; k.far = 12;
+    this.hemi = new THREE.HemisphereLight(0xbcd4ff, 0x4a4438, 1.1); this.scene.add(this.sun, this.sun.target, this.hemi); this.scene.environmentIntensity = .75;
     this.models = {}; this.t = 0;
   }
-  screen(group, page, x, y, z, w, h, tilt) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * h / w);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const face = new THREE.Group(); face.position.set(x, y, z); face.rotation.x = tilt;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); face.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
-    const B = new Parts(), t = .022;                                                     // bezel with its ring of buttons
-    B.box(w + t * 2, t, .012, BLACK, [0, h / 2 + t / 2, .002]).box(w + t * 2, t, .012, BLACK, [0, -h / 2 - t / 2, .002]).box(t, h, .012, BLACK, [-w / 2 - t / 2, 0, .002]).box(t, h, .012, BLACK, [w / 2 + t / 2, 0, .002]);
-    const n = w > .12 ? 5 : 3;
-    for (let i = 0; i < n; i++) { const q = (i + .5) / n - .5; for (const s of [-1, 1]) B.box(.016, .011, .008, KNOB, [q * w, s * (h / 2 + t / 2), .011]).box(.011, .016, .008, KNOB, [s * (w / 2 + t / 2), q * h, .011]); }
-    face.add(B.mesh(this.mat)); group.add(face);
-    return { c, g: c.getContext('2d'), tex, mat, page };
-  }
-  // Cyclic, collective and pedals move with the flight controls.
-  controls(group, x) {
-    const cyc = new THREE.Group(); cyc.position.set(x, -1.1, -.42);
-    const C1 = new Parts(); C1.path([[0, 0, 0], [0, .24, -.02], [0, .40, .05]], .018, FRAME).box(.045, .12, .05, GRIP, [0, .46, .06], [.3, 0, 0]).ball(.018, RED, [0, .525, .075]).ball(.05, GLOVE, [.012, .455, .085]).rod([.02, .45, .11], [.19, .36, .34], .042, SUIT); cyc.add(C1.mesh(this.mat));
-    const col = new THREE.Group(); col.position.set(x - .34, -.98, .12);
-    const C2 = new Parts(); C2.rod([0, 0, 0], [0, .06, -.46], .018, FRAME).box(.055, .06, .13, GRIP, [0, .068, -.50]).ball(.015, YELLOW, [0, .105, -.53]).ball(.05, GLOVE, [0, .085, -.46]).rod([0, .1, -.42], [.02, .2, -.12], .042, SUIT); col.add(C2.mesh(this.mat));
-    const ped = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(x + s * .15, -1.16, -.70); const Q = new Parts(); Q.box(.12, .17, .02, KNOB, [0, 0, 0], [-.5, 0, 0]).rod([0, -.05, -.01], [0, -.16, -.12], .012, FRAME).box(.11, .07, .2, GLOVE, [0, -.02, .09]); p.add(Q.mesh(this.mat)); group.add(p); return p; });
-    group.add(cyc, col); return { cyc, col, ped };
-  }
-  build(type) {
-    const group = new THREE.Group(), P = new Parts(), screens = [], tilt = -.32;
-    const S = (page, x, y, z, w, h) => screens.push(this.screen(group, page, x, y, z, w, h, tilt));
-    if (type === 'viper') {
-      // instrument panel, hood and sight mount
-      P.box(.78, .42, .08, PANEL, [0, -.55, -.86], [tilt, 0, 0]).box(.82, .035, .1, BLACK, [0, -.325, -.86]).box(.16, .035, .08, FRAME, [0, -.295, -.87]).box(.05, .025, .02, BLACK, [0, -.268, -.87]);
-      S('flight', -.17, -.49, -.78, .22, .24); S('map', .17, -.49, -.78, .22, .24); S('weapons', 0, -.685, -.715, .12, .105);
-      P.switches(-.31, -.71, -.70, .1, .05, 3, 1).switches(.31, -.71, -.70, .1, .05, 3, 1);
-      // side consoles and walls
-      for (const s of [-1, 1]) {
-        P.box(.2, .12, 1.05, FRAME, [s * .43, -.80, -.2]).box(.17, .012, .9, PANEL, [s * .43, -.735, -.2]).switches(s * .43, -.73, -.2, .13, .8, 3, 11);
-        P.box(.04, .82, 1.6, FRAME, [s * .55, -.73, -.15]).path([[s * .54, -.30, .45], [s * .52, -.29, -.45], [s * .42, -.28, -1.02]], .028, FRAME);
-        P.path([[s * .42, -.28, -1.02], [s * .27, .27, -.82], [s * .33, .40, .05], [s * .54, -.30, .2]], .018, FRAME).rod([s * .27, .27, -.82], [s * .31, .33, -.4], .012, BLACK);
-      }
-      P.rod([-.27, .27, -.82], [.27, .27, -.82], .024, FRAME).rod([-.33, .40, .05], [.33, .40, .05], .026, FRAME).box(.09, .035, .02, 0x9fb4c0, [0, .252, -.80]).rod([-.12, .26, -.82], [.12, .26, -.82], .008, BLACK);
-      // gunner's station ahead
-      seat(P, 0, -1.62, SEAT, -.24); crew(P, 0, -1.66, -.2);
-      P.box(.66, .26, .1, PANEL, [0, -.62, -2.22], [-.3, 0, 0]).box(.68, .04, .2, BLACK, [0, -.50, -2.2]).box(.2, .1, .16, FRAME, [0, -.47, -2.25]);
-      for (const s of [-1, 1]) { P.path([[s * .40, -.33, -1.05], [s * .33, -.40, -2.45]], .03, FRAME).path([[s * .33, -.40, -2.45], [s * .19, -.02, -2.15], [s * .24, .12, -1.35], [s * .41, -.31, -1.15]], .017, FRAME); P.box(.04, .7, 1.7, FRAME, [s * .44, -.76, -1.8], [0, s * -.05, 0]); }
-      P.rod([-.19, -.02, -2.15], [.19, -.02, -2.15], .017, FRAME).rod([-.24, .12, -1.35], [.24, .12, -1.35], .019, FRAME);
-      // nose deck and sensor turret hood outside
-      P.box(.56, .12, .55, SKIN, [0, -.58, -2.68], [.12, 0, 0]).box(.4, .16, .3, SKIN, [0, -.66, -3.0]).rod([.22, -.55, -2.7], [.22, -.05, -2.95], .012, BLACK);
-      seat(P, 0, -.02, SEAT); legs(P, 0);
-      P.box(1.1, .05, 2.6, PANEL, [0, -1.23, -1.0]).box(1.0, 1.0, .06, FRAME, [0, -.95, .48]).box(.16, .16, .05, YELLOW, [.42, -.45, .4]);
-      group.userData = this.controls(group, 0);
-    } else {
-      const X = -.55;                                                                     // centre line, the pilot sits on the right
-      P.box(1.62, .40, .08, PANEL, [X, -.56, -.93], [tilt, 0, 0]).box(1.72, .045, .12, BLACK, [X, -.345, -.91]).box(1.5, .035, .08, BLACK, [X, -.315, -.93]);
-      S('flight', -.115, -.50, -.85, .185, .235); S('map', .115, -.50, -.85, .185, .235);
-      S('engine', X * 2 - .115, -.50, -.85, .185, .235); S('weapons', X * 2 + .115, -.50, -.85, .185, .235);
-      S('horizon', X - .08, -.49, -.855, .12, .12); S('altimeter', X + .08, -.49, -.855, .12, .12);
-      for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) P.box(.024, .02, .012, j === 0 && i % 4 === 0 ? 0x9aa0a3 : KNOB, [X - .128 + i * .032, -.605 - j * .028, -.80 + j * .008], [tilt, 0, 0]);
-      // centre pedestal and overhead console
-      P.box(.36, .32, .78, FRAME, [X, -.95, -.42]).box(.34, .012, .76, PANEL, [X, -.785, -.42]).switches(X, -.78, -.42, .29, .68, 6, 12).box(.14, .014, .1, 0x1f4d3a, [X, -.775, -.66]);
-      P.box(.44, .06, .62, PANEL, [X, .50, -.28], [.1, 0, 0]).switches(X, .435, -.28, .36, .5, 7, 9);
-      for (let i = 0; i < 4; i++) P.rod([X - .1 + i * .065, .46, -.55], [X - .1 + i * .065, .38, -.52], .009, i < 2 ? RED : YELLOW);
-      // windscreen frame: centre post, side pillars, header, door frames
-      P.path([[X, -.30, -1.12], [X, .50, -.66]], .028, FRAME).rod([X - .9, .50, -.62], [X + .9, .50, -.62], .04, FRAME);
-      for (const s of [-1, 1]) {
-        const x = X + s * .94;
-        P.path([[X, -.30, -1.12], [x - s * .08, -.30, -1.04], [x, -.32, -.72]], .03, FRAME).path([[x - s * .08, -.30, -1.04], [x - s * .12, .50, -.62], [x - s * .1, .56, .4]], .034, FRAME);
-        P.path([[x, -.32, -.72], [x + s * .02, -.34, .34]], .035, FRAME).rod([x + s * .02, -.34, .34], [x - s * .1, .52, .36], .034, FRAME).box(.05, .62, 1.0, FRAME, [x + s * .03, -.68, -.2]);
-        P.rod([x - s * .34, -.30, -1.10], [x - s * .56, -.07, -.96], .008, BLACK).box(.1, .06, .05, YELLOW, [x - s * .01, -.2, .28]);
-      }
-      P.box(.34, .03, .05, BLACK, [X, .28, -.77]).box(.3, .05, .012, 0x9fb4c0, [X, .28, -.75]);
-      P.box(1.9, .05, .9, SKIN, [X, .565, -.15]).box(.5, .14, .06, FRAME, [X, .54, -.62]);
-      // nose outside
-      P.box(1.0, .12, .55, SKIN, [X, -.60, -1.33], [.2, 0, 0]).box(.62, .14, .35, SKIN, [X, -.71, -1.68], [.3, 0, 0]);
-      seat(P, 0, -.02, CUSHION); seat(P, X * 2, -.02, CUSHION); crew(P, X * 2, -.08); legs(P, 0); legs(P, X * 2);
-      P.box(1.9, .05, 1.9, PANEL, [X, -1.23, -.15]).box(1.9, .5, .06, FRAME, [X, -1.0, .62]);
-      group.userData = this.controls(group, 0);
+  // gltf: the interior; plane: for the Mustang also the outside model, as its nose and wings are in view.
+  build(type, gltf, plane) {
+    const group = new THREE.Group(), model = gltf.scene; model.rotation.y = Math.PI / 2; model.position.y = DROP[type]; group.add(model);
+    const screens = [], base = {}, n = {};
+    model.traverse(o => {
+      if (o.name) n[o.name] = o; if (!o.isMesh) return; const m = o.material; o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+      if (m.name.startsWith('sightglass')) { o.castShadow = false; m.depthWrite = false; m.side = THREE.DoubleSide; } else m.side = THREE.DoubleSide;
+    });
+    for (const k in n) if (k.startsWith('scr_')) {
+      const page = k.slice(4).replace('map2', 'map'), o = n[k], c = document.createElement('canvas'); const b = new THREE.Box3().setFromObject(o.isMesh ? o : o.children[0]);
+      if (page === 'p51') { c.width = 960; c.height = 616; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > 200 && c.height < 500)) c.height = 320; }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
+      // glass displays glow by themselves; painted gauges are lit by the sun like the rest of the panel
+      const mat = page === 'p51' ? new THREE.MeshStandardMaterial({ map: tex, roughness: .55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+      o.traverse(q => { if (q.isMesh) { q.material = mat; q.receiveShadow = page === 'p51'; } }); screens.push({ c, g: c.getContext('2d', { willReadFrequently: true }), tex, mat, page });   // kept in main memory: reading it back from the GPU costs 20 ms
     }
-    group.add(P.mesh(this.mat)); group.userData.screens = screens; this.scene.add(group);
-    return group;
+    for (const k of ['stick', 'stick2', 'collective', 'pedal_L', 'pedal_R']) if (n[k]) base[k] = n[k].position.clone();
+    const u = group.userData = { screens, n, base };
+    if (plane) {
+      const out = plane.scene.clone(true); out.rotation.y = Math.PI / 2;
+      for (const k of ['tub', 'gear_L', 'gear_R', 'gear_T', 'doors', 'flap_L', 'flap_R', 'blades']) { const o = out.getObjectByName(k); o?.parent.remove(o); }
+      const drop = []; out.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; if (o.material.name === 'canopy_glass') drop.push(o); }); drop.forEach(o => o.parent.remove(o));
+      u.disc = propDisc(); u.disc.position.set(3, 0, 0); out.add(u.disc); group.add(out);
+    }
+    this.scene.add(group); return group;
   }
 
-  update(dt, game, mainCamera, exposure, look) {
-    const h = game.heli;
-    const M = this.models[h.type] || (this.models[h.type] = this.build(h.type));
+  update(dt, game, mainCamera, exposure) {
+    const h = game.heli, M = this.models[h.type]; if (!M) return;
     for (const k in this.models) this.models[k].visible = k === h.type;
-    M.quaternion.copy(h.q); M.position.copy(EYE[h.type]).applyQuaternion(h.q).add(h.pos);
-    const c = this.camera; c.position.copy(mainCamera.position); c.quaternion.copy(look || mainCamera.quaternion); if (c.aspect !== mainCamera.aspect || c.fov !== mainCamera.fov) { c.aspect = mainCamera.aspect; c.fov = mainCamera.fov; c.updateProjectionMatrix(); }
+    // Drawn around the origin: single-precision numbers far from it would make the needles shiver.
+    M.quaternion.copy(h.q); M.position.copy(EYE[h.type]).applyQuaternion(h.q).negate();
+    const c = this.camera; c.position.set(0, 0, 0); c.quaternion.copy(mainCamera.quaternion); if (c.aspect !== mainCamera.aspect || c.fov !== mainCamera.fov) { c.aspect = mainCamera.aspect; c.fov = mainCamera.fov; c.updateProjectionMatrix(); }
     this.scene.environment = game.scene.environment;
-    this.sun.color.copy(game.sun.color); this.sun.intensity = U.uSunE.value * .45; this.sun.position.copy(M.position).addScaledVector(U.uSunDir.value, 5); this.sun.target.position.copy(M.position);
-    const u = M.userData, I = game.input, ctl = I.shown;
-    u.cyc.rotation.set(-ctl.pitch * .22, 0, -ctl.roll * .22); u.col.rotation.x = h.coll * .42; u.ped[0].position.z = -.70 + ctl.yaw * .07; u.ped[1].position.z = -.70 - ctl.yaw * .07;
+    this.sun.color.copy(game.sun.color); this.sun.intensity = U.uSunE.value * .42; this.sun.position.copy(U.uSunDir.value).multiplyScalar(6); this.sun.target.position.set(0, 0, 0);
+    const { n, base, screens, disc } = M.userData, ctl = game.input.shown, p51 = h.fixed;
+    // model axes: x forward, y up, z right
+    for (const k of ['stick', 'stick2']) if (n[k]) { n[k].rotation.set(ctl.roll * .2, 0, -ctl.pitch * .2); }
+    if (n.collective) n.collective.rotation.z = p51 ? .45 - h.coll * .95 : (h.type === 'viper' ? .12 : .30) * h.coll;
+    if (n.pedal_L) { n.pedal_L.position.x = base.pedal_L.x - ctl.yaw * .06; n.pedal_R.position.x = base.pedal_R.x + ctl.yaw * .06; }
+    if (disc) { disc.material.uniforms.k.value = h.disc.material.uniforms.k.value; disc.material.uniforms.ph.value = h.disc.material.uniforms.ph.value; }
+    this.warm = clamp((this.warm ?? .8) + (h.engine ? dt : -dt) / 40, 0, 1);
     this.t -= dt; if (this.t > 0 && this.last === h.type) return; this.t = .066; this.last = h.type;
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(h.q), near = game.bases.nearest(h.pos), dots = [];
     const dot = (p, col, r) => { const x = p.x - h.pos.x, z = p.z - h.pos.z; dots.push({ x: x - 16384 * Math.round(x / 16384), z: z - 16384 * Math.round(z / 16384), c: col, r }); };
     for (const b of game.bases.pads) dot(b, G, 6); for (const d of game.drones) dot(d.pos, R, 4);
     const s = {
-      pitch: Math.asin(clamp(h.fwd.y, -1, 1)), roll: Math.atan2(-right.y, h.up.y), speed: h.speed || 0, agl: Math.max(0, h.agl), alt: h.pos.y, vs: h.vel.y, yaw: h.yaw,
+      pitch: Math.asin(clamp(h.fwd.y, -1, 1)), roll: Math.atan2(-right.y, h.up.y), speed: h.speed || 0, agl: Math.max(0, h.agl), alt: h.pos.y, vs: h.vel.y, yaw: h.yaw, turn: -h.w.y, slip: -h.vel.dot(right) / Math.max(20, h.speed || 0), warm: this.warm,
       heading: Math.round((-h.yaw * 180 / Math.PI + 720) % 360), map: game.mapImg, mx: ((h.pos.x % 16384) + 16384) % 16384, mz: ((h.pos.z % 16384) + 16384) % 16384, dots,
-      home: near.pad.name + ' ' + (near.dist / 1000).toFixed(1) + ' km', rpm: h.rpm, coll: h.coll, engine: h.engine, hp: h.hp / h.t.hp, ammo: h.ammo, msl: h.msl, mslMax: h.t.msl,
+      home: near.pad.name + ' ' + (near.dist / 1000).toFixed(1) + ' km', rpm: h.rpm, coll: h.coll, engine: h.engine ? 1 : 0, hp: h.hp / h.t.hp, ammo: h.ammo, msl: h.msl, mslMax: h.t.msl,
       lock: game.lock ? game.lockT : 0, target: game.lock ? `${game.lock.k.name}  ${Math.round(game.lock.pos.distanceTo(h.pos))} m` : '',
     };
-    for (const sc of u.screens) {
-      const { g, c: cv } = sc; g.fillStyle = '#04100d'; g.fillRect(0, 0, cv.width, cv.height); PAGES[sc.page](g, cv.width, cv.height, s);
-      sc.tex.needsUpdate = true; sc.mat.color.setScalar(1.5 / exposure);
+    for (const sc of screens) {
+      const { g, c: cv } = sc; g.fillStyle = '#04100d'; g.fillRect(0, 0, cv.width, cv.height);
+      if (sc.page === 'p51') PAGES.p51(g, cv.width, cv.height, s); else { const z = cv.width / 256; g.save(); g.scale(z, z); PAGES[sc.page](g, 256, cv.height / z, s); g.restore(); sc.mat.color.setScalar(1.35 / exposure); }
+      sc.tex.needsUpdate = true;
     }
   }
 }

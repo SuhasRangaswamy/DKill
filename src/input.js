@@ -41,6 +41,33 @@ export class Input {
     this.shown = { pitch: at.fwd, roll: at.right, yaw: this.ped };
     return { coll: this.coll, pitch: this.stick.y, roll: this.stick.x, yaw: this.ped, coordinate: ff };
   }
+  // --- aeroplane. Beginner returns a direction and a speed for the instructor; advanced returns the raw controls.
+  planeBeginner(aim, dt, h) {
+    const T = this.touch, g = this.pad(); let go, slow, boost;
+    if (T) {
+      const at = T.attitude(), th = T.throttle(); go = th >= 0; slow = th < -.3; boost = th > .7;
+      if (h.onGround) aim.yaw -= T.pedals() * .9 * dt; else aim.yaw = h.yaw - at.right * .95;
+      aim.pitch = damp(aim.pitch, -at.fwd * .62, 5, dt); T.look.x = T.look.y = 0; this.ff = h.onGround ? 0 : 1;
+      if (h.onGround && !h.speed) go = th > .2; else if (h.onGround) go = th > .2 || (this.rolling && th > -.3);
+      this.rolling = h.onGround && go;
+    } else {
+      aim.yaw -= this.mx * .0021 + this.edge * 1.6 * dt + (this.ax('ArrowRight', 'ArrowLeft') + this.ax('KeyD', 'KeyA')) * 1.1 * dt + (g ? (g.rx + g.lx) * 1.6 * dt : 0);
+      aim.pitch = clamp(aim.pitch - this.my * .0021 + this.ax('ArrowUp', 'ArrowDown') * .8 * dt - (g ? g.ry * 1.4 * dt : 0), -1.2, 1); this.mx = this.my = 0;
+      go = this.k.has('KeyW') || this.k.has('Space') || (g && (g.a || g.ly < -.4)); slow = this.k.has('KeyS') || (g && g.ly > .4); boost = this.k.has('ShiftLeft') || this.k.has('ShiftRight') || (g && g.lb > .5);
+    }
+    return { yaw: aim.yaw, pitch: aim.pitch, go, slow, boost, speed: slow ? 58 : boost ? 170 : go ? 132 : 108 };
+  }
+  planeAdvanced(dt, h) {
+    const T = this.touch;
+    if (T) {
+      const c = this.touchAdvanced(dt, h), at = T.attitude(), bank = h.bank, pitch = Math.asin(clamp(h.fwd.y, -1, 1)); this.ff = h.onGround ? 0 : 1;
+      this.stick.y = clamp((pitch + at.fwd * .55) * 1.6, -1, 1); this.stick.x = clamp((at.right * 1.15 - bank) * 1.3, -1, 1); if (h.onGround) { this.stick.y = at.fwd; this.stick.x = 0; }
+      const ped = h.onGround ? T.pedals() : 0; this.shown = { pitch: this.stick.y, roll: this.stick.x, yaw: ped }; return { coll: c.coll, pitch: this.stick.y - (Math.abs(bank) > .3 ? .12 * Math.abs(bank) : 0), roll: this.stick.x, yaw: ped, brake: 0, auto: true };
+    }
+    const c = this.advanced(dt, 1, h); this.coll = clamp(this.coll + this.ax('KeyW', 'KeyS') * .22 * dt, 0, 1);
+    if (this.hit('KeyG') && !h.onGround) h.gearDown = !h.gearDown; if (this.hit('KeyR')) h.flap = h.flap > .9 ? 0 : h.flap + .5; this.msl = false;
+    return { ...c, coll: this.coll, brake: this.k.has('KeyB') ? 1 : 0 };
+  }
   hit(c) { const h = this.once.has(c); this.once.delete(c); return h; }
   ax(p, n) { return (this.k.has(p) ? 1 : 0) - (this.k.has(n) ? 1 : 0); }
   pad() { const g = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected); if (!g) return null; const z = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, b = i => g.buttons[i]?.value || 0; return { lx: z(g.axes[0]), ly: z(g.axes[1]), rx: z(g.axes[2] || 0), ry: z(g.axes[3] || 0), lt: b(6), rt: b(7), lb: b(4), rb: b(5), a: b(0), b: b(1) }; }

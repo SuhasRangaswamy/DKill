@@ -32,21 +32,26 @@
 
 <section id="menu" class="side" hidden>
   <h1>DKILL</h1>
-  <p class="lead">Drone swarms hold the valleys. Take a helicopter up and clear them.</p>
-  <h2>Helicopter</h2>
+  <p class="lead">Drone swarms hold the valleys. Take an aircraft up and clear them.</p>
+  <h2>Aircraft</h2>
   <div class="cards">
     <button data-set="heli:viper"><b>AH-1Z Viper</b><span>Fast and nimble. Chin cannon, 8 missiles.</span></button>
     <button data-set="heli:venom"><b>UH-1Y Venom</b><span>Tough and steady. Twin miniguns, 4 missiles.</span></button>
+    <button data-set="heli:mustang" class="wide"><b>P-51D Mustang</b><span>Fast fighter plane. Six machine guns, no missiles. Takes off and lands on the runways.</span></button>
   </div>
   <h2>Controls</h2>
   <div class="cards">
-    <button data-set="mode:beginner"><b>Beginner</b><span>Point and fly. Hovers and levels itself, avoids terrain.</span></button>
-    <button data-set="mode:advanced"><b>Advanced</b><span>Collective, cyclic, pedals. Nothing flies itself. Score × 1.5.</span></button>
+    <button data-set="mode:beginner"><b>Beginner</b><span>Point and fly. Levels itself and avoids terrain.</span></button>
+    <button data-set="mode:advanced"><b>Advanced</b><span>Real controls. Nothing flies itself. Score × 1.5.</span></button>
   </div>
-  <div class="keys" data-keys="beginner" data-input="desk"><p><kbd>Mouse</kbd> aim and turn</p><p><kbd>W</kbd><kbd>S</kbd> forward, back</p><p><kbd>A</kbd><kbd>D</kbd> slide sideways</p><p><kbd>Space</kbd><kbd>C</kbd> up, down</p><p><kbd>Shift</kbd> full speed</p><p><kbd>V</kbd> cockpit view</p></div>
-  <div class="keys" data-keys="advanced" data-input="desk"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p><p><kbd>X</kbd> centre the stick</p><p><kbd>V</kbd> cockpit view</p></div>
-  <div class="keys" data-keys="beginner" data-input="touch"><p>Left stick: up, down and torque pedals</p><p>Tilt the phone: forward, back and turn</p><p>Pedals switch off in forward flight</p><p>The sight follows the nearest target ahead</p></div>
-  <div class="keys" data-keys="advanced" data-input="touch"><p>Left stick: throttle and torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Pedals switch off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
+  <div class="keys" data-keys="beginner" data-input="desk" data-craft="heli"><p><kbd>Mouse</kbd> aim and turn</p><p><kbd>W</kbd><kbd>S</kbd> forward, back</p><p><kbd>A</kbd><kbd>D</kbd> slide sideways</p><p><kbd>Space</kbd><kbd>C</kbd> up, down</p><p><kbd>Shift</kbd> full speed</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="advanced" data-input="desk" data-craft="heli"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p><p><kbd>X</kbd> centre the stick</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="beginner" data-input="touch" data-craft="heli"><p>Left stick: up, down and torque pedals</p><p>Tilt the phone: forward, back and turn</p><p>Pedals switch off in forward flight</p><p>The sight follows the nearest target ahead</p></div>
+  <div class="keys" data-keys="advanced" data-input="touch" data-craft="heli"><p>Left stick: throttle and torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Pedals switch off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
+  <div class="keys" data-keys="beginner" data-input="desk" data-craft="plane"><p><kbd>W</kbd> take off, fly fast</p><p><kbd>Mouse</kbd> point where to go</p><p><kbd>Shift</kbd> full power</p><p><kbd>S</kbd> slow down; near a runway it lands itself</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="advanced" data-input="desk" data-craft="plane"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> throttle</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> stick, <kbd>X</kbd> centres it</p><p><kbd>A</kbd><kbd>D</kbd> rudder</p><p><kbd>G</kbd> gear, <kbd>R</kbd> flaps, <kbd>B</kbd> brakes</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Left stick up: take off and fly fast</p><p>Tilt the phone: turn, climb and dive</p><p>Left stick down: slow; near a runway it lands itself</p></div>
+  <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Left stick: throttle, and rudder on the ground</p><p>Tilt the phone: bank and pitch</p><p>Gear and flaps move by themselves</p></div>
   <button id="go" class="go">Take off</button>
   <p class="foot">Best score <b id="best">0</b></p>
 </section>
@@ -56,11 +61,15 @@
   <button id="resume" class="go">Resume</button>
   <h2>Controls</h2>
   <div class="row"><button data-set="mode:beginner">Beginner</button><button data-set="mode:advanced">Advanced</button></div>
-  <div class="keys" data-keys="beginner" data-input="desk"><p><kbd>Mouse</kbd> aim and turn</p><p><kbd>W</kbd><kbd>S</kbd> forward, back</p><p><kbd>A</kbd><kbd>D</kbd> slide sideways</p><p><kbd>Space</kbd><kbd>C</kbd> up, down</p><p><kbd>Shift</kbd> full speed</p><p><kbd>V</kbd> cockpit view</p></div>
-  <div class="keys" data-keys="advanced" data-input="desk"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p><p><kbd>X</kbd> centre the stick</p><p><kbd>V</kbd> cockpit view</p></div>
-  <div class="keys" data-keys="beginner" data-input="touch"><p>Left stick: up, down and torque pedals</p><p>Tilt the phone: forward, back and turn</p><p>Pedals switch off in forward flight</p><p>The sight follows the nearest target ahead</p></div>
-  <div class="keys" data-keys="advanced" data-input="touch"><p>Left stick: throttle and torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Pedals switch off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
-  <div class="keys" data-input="desk"><p><kbd>Left click</kbd> or <kbd>F</kbd> gun</p><p><kbd>Right click</kbd> or <kbd>G</kbd> missile</p><p><kbd>V</kbd> cockpit view (<kbd>Z</kbd> look around in advanced)</p><p><kbd>T</kbd> time of day</p><p>Land on a green helipad to repair and rearm.</p></div>
+  <div class="keys" data-keys="beginner" data-input="desk" data-craft="heli"><p><kbd>Mouse</kbd> aim and turn</p><p><kbd>W</kbd><kbd>S</kbd> forward, back</p><p><kbd>A</kbd><kbd>D</kbd> slide sideways</p><p><kbd>Space</kbd><kbd>C</kbd> up, down</p><p><kbd>Shift</kbd> full speed</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="advanced" data-input="desk" data-craft="heli"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p><p><kbd>X</kbd> centre the stick</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="beginner" data-input="touch" data-craft="heli"><p>Left stick: up, down and torque pedals</p><p>Tilt the phone: forward, back and turn</p><p>Pedals switch off in forward flight</p><p>The sight follows the nearest target ahead</p></div>
+  <div class="keys" data-keys="advanced" data-input="touch" data-craft="heli"><p>Left stick: throttle and torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Pedals switch off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
+  <div class="keys" data-keys="beginner" data-input="desk" data-craft="plane"><p><kbd>W</kbd> take off, fly fast</p><p><kbd>Mouse</kbd> point where to go</p><p><kbd>Shift</kbd> full power</p><p><kbd>S</kbd> slow down; near a runway it lands itself</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="advanced" data-input="desk" data-craft="plane"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> throttle</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> stick, <kbd>X</kbd> centres it</p><p><kbd>A</kbd><kbd>D</kbd> rudder</p><p><kbd>G</kbd> gear, <kbd>R</kbd> flaps, <kbd>B</kbd> brakes</p><p><kbd>V</kbd> cockpit view</p></div>
+  <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Left stick up: take off and fly fast</p><p>Tilt the phone: turn, climb and dive</p><p>Left stick down: slow; near a runway it lands itself</p></div>
+  <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Left stick: throttle, and rudder on the ground</p><p>Tilt the phone: bank and pitch</p><p>Gear and flaps move by themselves</p></div>
+  <div class="keys" data-input="desk"><p><kbd>Left click</kbd> or <kbd>F</kbd> gun</p><p data-input="desk" data-craft="heli"><kbd>Right click</kbd> or <kbd>G</kbd> missile</p><p><kbd>V</kbd> cockpit view (<kbd>Z</kbd> look around in advanced)</p><p><kbd>T</kbd> time of day</p><p>Stop on a helipad (or a runway in the Mustang) to repair and rearm.</p></div>
   <div data-input="touch"><h2>Motion sensor</h2><div class="row"><button data-set="tilt:on">Tilt to fly</button><button data-set="tilt:off">Two sticks</button></div></div>
   <div data-input="desk"><h2>Mouse</h2><div class="row"><button data-set="mouse:free">Free pointer</button><button data-set="mouse:capture">Captured</button></div></div>
   <h2>Time of day</h2>

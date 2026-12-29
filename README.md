@@ -1,6 +1,6 @@
 # DKill
 
-An open-world helicopter game that runs in the browser. Drone swarms hold the valleys: take off, hunt them down,
+An open-world flying game that runs in the browser, with two helicopters and a P-51D Mustang. Drone swarms hold the valleys: take off, hunt them down,
 and land to repair and rearm before the next one.
 
 - [Run the game](#run-the-game)
@@ -9,6 +9,7 @@ and land to repair and rearm before the next one.
 - [Cockpit view](#cockpit-view)
 - [Phones and tablets](#phones-and-tablets)
 - [Flying in advanced mode](#flying-in-advanced-mode)
+- [Flying the Mustang](#flying-the-mustang)
 - [Game details](#game-details)
 - [Troubleshooting](#troubleshooting)
 - [Code guide](#code-guide)
@@ -35,16 +36,16 @@ Opening `index.html` directly does not work: browsers block JavaScript modules l
 
 ## How to play
 
-1. Choose a helicopter and a control mode, then press **Take off**. New to it? Choose **Beginner**.
-2. Lift off. In beginner mode, hold `Space`.
+1. Choose an aircraft and a control mode, then press **Take off**. New to it? Choose **Beginner**.
+2. Take off. In beginner mode, hold `Space` in a helicopter or `W` in the Mustang.
 3. Find a swarm. Swarms are the red marks on the minimap and compass, with the distance shown in the world.
 4. Shoot. Hold the reticle near a drone to select it, and aim at the small amber circle, which shows where the drone will be when
-   your rounds arrive. Keep holding until the box turns red, then fire a missile.
+   your rounds arrive. In a helicopter, keep holding until the box turns red, then fire a missile.
 5. Clear the whole swarm. That raises the threat level, and a new, harder swarm appears.
-6. Land on a helipad (green markers) and stay still to repair and rearm.
+6. Land at a base (green markers) and stay still to repair and rearm: helicopters on the helipad, the Mustang on the runway.
 
 You have three lives. You lose one when the airframe reaches zero, or when you hit the ground, a building or water.
-Trees damage the helicopter, and in advanced mode flying into them at speed destroys it. You restart at the nearest helipad.
+Trees damage the aircraft, and in advanced mode flying into them at speed destroys it. You restart at the nearest base.
 
 **Tips**
 
@@ -59,17 +60,17 @@ Trees damage the helicopter, and in advanced mode flying into them at speed dest
 | Input | Action |
 |---|---|
 | Left click or `F` | Gun |
-| Right click or `G` | Missile (needs a lock) |
+| Right click or `G` | Missile (helicopters only, needs a lock) |
 | `V` | Switch between chase view and cockpit view |
 | `Z` (hold) | Look around with the mouse (advanced, cockpit view) |
+| `T` | Change the time of day |
+| **❚❚ PAUSE** button (next to the minimap), `Esc` or `P` | Pause: controls, control mode, mouse, time of day, graphics |
 
 The mouse pointer stays free so you can click the pause button. In beginner mode, rest the pointer at the left or right edge
 of the window to keep turning. If you prefer the game to capture the mouse, choose **Mouse: Captured** in the pause menu;
 then pause with `Esc` or `P`.
-| `T` | Change the time of day |
-| **❚❚ PAUSE** button (next to the minimap), `Esc` or `P` | Pause: controls, control mode, mouse, time of day, graphics |
 
-### Beginner
+### Helicopters: beginner
 
 The helicopter hovers and levels itself, and climbs over terrain, trees and buildings in its path.
 
@@ -81,7 +82,7 @@ The helicopter hovers and levels itself, and climbs over terrain, trees and buil
 | `Space` / `C` | Up / down |
 | `Shift` | Full speed |
 
-### Advanced
+### Helicopters: advanced
 
 Nothing flies itself. Drones are worth 1.5 times the points.
 
@@ -94,7 +95,19 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 | `A` / `D` | Left / right pedal |
 | `X` or middle click | Centre the cyclic |
 
-### Gamepad
+### Mustang
+
+| Input | Beginner | Advanced |
+|---|---|---|
+| `W` | Take off, fly fast | Throttle up |
+| `S` | Slow down; lined up with a runway, it lands itself | Throttle down |
+| Mouse or arrow keys | Point where to go | Stick (`X` centres it) |
+| `A` / `D` | Turn left / right | Rudder |
+| `Shift` | Full power | |
+| `I` | | Engine on / off |
+| `G` / `R` / `B` | Automatic | Landing gear / flaps / wheel brakes |
+
+### Gamepad (helicopters)
 
 | Input | Beginner | Advanced |
 |---|---|---|
@@ -106,18 +119,19 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 
 ## Cockpit view
 
-Press `V`, or tap **VIEW** on a phone, to sit in the helicopter. The displays are live, and the cyclic, collective and pedals
+Press `V`, or tap **VIEW** on a phone, to sit in the pilot's seat. The displays and gauges are live, and the stick, collective or throttle and pedals
 move with your inputs.
 
 | | Seat | What you see |
 |---|---|---|
 | AH-1Z Viper | Rear (pilot) seat of the tandem cockpit | Flight and map displays, a small stores display, narrow framed canopy, the gunner ahead |
 | UH-1Y Venom | Right seat, side by side with the copilot | Two large displays per pilot, standby horizon and altimeter, keypad, centre and overhead consoles |
+| P-51D Mustang | Single seat under the bubble canopy | Black panel with working dials, K-14 gunsight, throttle quadrant on the left, long nose and wings outside |
 
-The layouts are simplified models, built in code from published descriptions and photos:
+The interiors are modelled in Blender by the scripts in `assets/src/cockpits/`. The layouts are simplified, and follow published descriptions and photos:
 [US Navy fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2160217),
 [NAVAIR UH-1Y](https://www.navair.navy.mil/product/UH-1Y-Venom), [NAVAIR AH-1Z](https://www.navair.navy.mil/product/AH-1Z-Viper)
-and Wikimedia Commons photos such as *UH-1Y Glass Cockpit* by Ryo Chijiiwa. No image or model data was copied into the game.
+and Wikimedia Commons photos of the three cockpits, such as *UH-1Y Glass Cockpit* by Ryo Chijiiwa. No image or model data was copied into the game.
 
 ## Phones and tablets
 
@@ -132,6 +146,9 @@ Open the game on the phone and hold it sideways. Allow motion access if the brow
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
 | **VIEW**, **CENTRE**, **II** | Cockpit view, set the current tilt as level, pause | Same, plus **ENGINE** |
 | Drag on the screen | Aim | Look around in the cockpit |
+
+In the Mustang, push the left stick up to take off and fly fast, and tilt to turn, climb and dive. In beginner mode, pull the left
+stick down near a runway to land. Gear and flaps move by themselves in both modes, and there is no missile button.
 
 - **Torque pedals switch off in forward flight** (above about 25 knots), so the nose stays steady while you shoot. Turn by tilting.
 - To help with aiming, the sight follows the nearest target ahead and the gun leads it.
@@ -159,16 +176,33 @@ Flight school runs at the bottom of the screen and checks each step. Finishing i
 | **Retreating-blade stall:** above about 150 knots the nose rises and the helicopter rolls left | Slow down |
 | **Autorotation:** with the engine off, the descent keeps the rotor turning | Collective fully down, then raise it just before touchdown |
 
+## Flying the Mustang
+
+In beginner mode, hold `W` until it lifts off, then point the mouse where you want to go. An instructor keeps it from stalling and
+steers away from terrain, but a steep dive near the ground can still end in a crash. To land, fly towards a runway and hold `S`.
+
+In advanced mode, flight school teaches these steps:
+
+1. **Start up.** Hold `B` for the brakes and press `I`.
+2. **Take off.** Raise the throttle smoothly. The propeller pulls left, so hold right rudder. Past 100 knots, bring the stick back gently.
+3. **Clean up.** Gear up (`G`), flaps up (`R`). Climb gently, never below 120 knots.
+4. **Turn.** Bank, then pull. If the aircraft shudders, you are close to a stall: ease off.
+5. **Approach.** Line up with a runway below 160 knots, gear down (`G`), flaps down (`R` twice), and fly through the green gates.
+6. **Land.** Cross the runway end at about 105 knots, close the throttle, raise the nose and let it settle. Then hold `B`.
+
+If it stalls, push the stick forward, add power, and level the wings once it is flying again.
+
 ## Game details
 
-### Helicopters
+### Aircraft
 
-| | AH-1Z Viper | UH-1Y Venom |
-|---|---|---|
-| Role | Fast and nimble | Tough and steady |
-| Airframe | 100 | 160 |
-| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds |
-| Guided missiles | 8 | 4 |
+| | AH-1Z Viper | UH-1Y Venom | P-51D Mustang |
+|---|---|---|---|
+| Role | Fast and nimble | Tough and steady | Fastest, cannot hover |
+| Airframe | 100 | 160 | 110 |
+| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds | Six .50 calibre guns, 1,880 rounds |
+| Guided missiles | 8 | 4 | None |
+| Lands on | Helipad | Helipad | Runway |
 
 ### Drones
 
@@ -184,13 +218,14 @@ Your best score is saved in the browser.
 
 ### World and graphics
 
-- A 16 km map that repeats without a seam, so you can fly in any direction for as long as you like. It has six helipads.
+- A 16 km map that repeats without a seam, so you can fly in any direction for as long as you like. It has six bases, each with a helipad and
+  a 1,100 m lit runway.
 - Mountains from layered noise and simulated erosion, with lakes and fir forests.
 - Rock, snow, grass and gravel PBR textures, generated on the graphics card at start-up.
 - Atmospheric scattering for the sky and distance haze, with four times of day.
 - Volumetric clouds that cast shadows and that you can fly through.
 - GPU particles for smoke, fire, sparks, rotor dust and snowfall.
-- Drones and helipads modelled entirely in code, and all sound synthesised in the browser.
+- Drones, helipads and runways modelled entirely in code, and all sound synthesised in the browser.
 
 ## Troubleshooting
 
@@ -211,13 +246,29 @@ Your best score is saved in the browser.
 | `serve.py` | Local web server |
 | `src/main.js` | Game loop, weapons, swarms, camera, flight school |
 | `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
+| `src/plane.js` | Mustang flight model, beginner instructor and automatic landing |
 | `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sticks and tilt sensor |
-| `src/drones.js`, `src/base.js` | Drone models and behaviour, helipads |
-| `src/worldgen.worker.js` | Heightmap, erosion, helipad sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
+| `src/drones.js`, `src/base.js` | Drone models and behaviour; helipads and runways |
+| `src/worldgen.worker.js` | Heightmap, erosion, base sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
 | `src/terrain.js`, `src/trees.js` | Terrain, water and forest rendering |
 | `src/textures.js` | Cloud noise and PBR ground textures |
 | `src/atmosphere.js` | Sky, haze, clouds, bloom, tone mapping |
 | `src/particles.js` | GPU particles, snowfall, tracers |
 | `src/hud.js`, `src/audio.js` | Head-up display, sound |
 | `src/shared.js` | Shared settings and shader code |
-| `assets/` | Helicopter models and other assets. Sources and licences are in [assets/CREDITS.md](assets/CREDITS.md) |
+| `assets/src/` | Blender and Python sources of the aircraft and cockpits (see below) |
+| `assets/` | Aircraft models and other assets. Sources and licences are in [assets/CREDITS.md](assets/CREDITS.md) |
+
+### Rebuilding the Mustang and the cockpits
+
+Only needed if you change the models. You need Blender 5.3, and Python with Pillow and numpy.
+
+```
+python assets/src/mustang/mustang_texture.py assets/src/mustang/mustang_skin.png
+blender --background --factory-startup --python assets/src/mustang/build_mustang.py -- assets/models/mustang.glb
+
+python assets/src/cockpits/labels.py assets/src/cockpits/labels.png
+blender --background assets/src/viper/viper.blend --python assets/src/cockpits/build_cockpits.py -- viper assets/models/viper_cockpit.glb
+blender --background assets/src/venom/venom.blend --python assets/src/cockpits/build_cockpits.py -- venom assets/models/venom_cockpit.glb
+blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- mustang assets/models/mustang_cockpit.glb
+```
