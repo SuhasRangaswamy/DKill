@@ -1,0 +1,225 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { U, WATER, WORLD, clamp, lerp, damp, smoothstep } from './shared.js';
+import { makeCloudNoise, makeGroundMaterials } from './textures.js';
+import { Terrain } from './terrain.js';
+import { Forest } from './trees.js';
+import { Atmosphere } from './atmosphere.js';
+import { Particles, SMOKE, FIRE, SPARK, DUST, FLASH } from './particles.js';
+import { Heli, TYPES } from './heli.js';
+import { Drone, droneLibrary, droneModel } from './drones.js';
+import { Bases } from './base.js';
+import { Input } from './input.js';
+import { Hud } from './hud.js';
+import { Sound } from './audio.js';
+
+const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rr = a => (Math.random() - .5) * 2 * a;
+const TIMES = [{ n: 'Morning', el: 17, az: 118, cover: .17 }, { n: 'Midday', el: 48, az: 160, cover: .13 }, { n: 'Golden hour', el: 13, az: 248, cover: .16 }, { n: 'Overcast', el: 33, az: 200, cover: .55 }];
+const QUAL = { low: { px: .6, msaa: 0, steps: 26, trees: 1900, shadow: 1024, tex: 512 }, medium: { px: .8, msaa: 2, steps: 38, trees: 2700, shadow: 2048, tex: 1024 }, high: { px: 1, msaa: 4, steps: 56, trees: 3400, shadow: 2048, tex: 1024 } };
+const load = (k, d) => { try { return localStorage.getItem('dkill.' + k) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem('dkill.' + k, v); } catch { /* private window */ } };
+const _a = V(), _b = V(), _c = V();
+
+class Game {
+  constructor() {
+    this.canvas = $('view'); this.mode = load('mode', 'beginner'); this.type = load('heli', 'viper'); this.quality = QUAL[load('quality', 'medium')] ? load('quality', 'medium') : 'medium'; this.time = 0;
+    this.res = 1; this.drones = []; this.sites = []; this.bullets = []; this.bolts = []; this.missiles = []; this.wrecks = []; this.score = this.kills = 0; this.level = 1; this.lives = 3; this.lockT = 0; this.hurtK = 0; this.hitFlash = 0; this.playing = false; this.state = 'menu'; this.aim = { yaw: 0, pitch: -.08 }; this.camYaw = 0; this.menuT = 0;
+  }
+  async init() {
+    this.marks = {}; const status = (t, p) => { this.marks[t] = Math.round(performance.now()); $('status').textContent = t; $('fill').style.width = p * 100 + '%'; }, breathe = () => new Promise(r => setTimeout(r, 30));
+    const r = this.r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+    const gl = r.getContext(); if (!gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear')) throw new Error('This graphics driver lacks floating-point textures, which the game needs.');
+    status('Raising mountains', .03);
+    const world = new Promise((ok, no) => { const w = new Worker(new URL('./worldgen.worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { if (e.data.progress) status(e.data.progress, e.data.p); else { ok(e.data); w.terminate(); } }; w.onerror = e => no(new Error('World generation failed: ' + e.message)); w.postMessage(0); });
+    const L = new GLTFLoader(), models = Promise.all(Object.keys(TYPES).map(k => L.loadAsync('assets/models/' + TYPES[k].file)));
+    const [data, [viper, venom]] = await Promise.all([world, models]); this.gltf = { viper, venom };
+    status('Weathering rock and snow', .86); await breathe();
+    U.uNoise3D.value = makeCloudNoise(r); r.getContext().finish(); this.marks.noise = Math.round(performance.now()); const Q = QUAL[this.quality], ground = makeGroundMaterials(r, Q.tex); r.getContext().finish(); this.marks.ground = Math.round(performance.now());
+    const s = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 1, 45000);
+    this.terrain = new Terrain(r, s, data, ground); this.bases = new Bases(s, data.pads);
+    status('Planting forests', .92); await breathe(); this.forest = new Forest(r, s, this.terrain);
+    status('Filling the sky', .95); await breathe(); this.atmo = new Atmosphere(r); this.fx = new Particles();
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.camera.near = 10; sun.shadow.camera.far = 1200; sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; s.add(sun, sun.target);
+    this.scene.environmentIntensity = 1; droneLibrary(); this.input = new Input(this.canvas); this.hud = new Hud($('hud')); this.snd = new Sound(); this.input.onUnlock = () => { if (this.state === 'play') this.pause(); };
+    this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); addEventListener('resize', () => this.resize()); this.wireMenu();
+    console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); $('load').hidden = true; $('menu').hidden = false; this.last = performance.now(); r.setAnimationLoop(() => this.frame());
+  }
+  makeMap() {                                 // shaded relief for the minimap
+    const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), T = this.terrain;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * 2 * 2048 + i * 2, h = T.h[o], at = o * 4, l = clamp(.72 + (T.attr[at] - 128) / 128 * -.55 + (T.attr[at + 1] - 128) / 128 * -.4, .25, 1.25), f = T.attr[at + 2] / 255, k = (j * n + i) * 4, sn = smoothstep(820, 1050, h); let q = h < WATER ? [22, 66, 84] : [lerp(lerp(96, 48, f), 235, sn) * l, lerp(lerp(104, 76, f), 240, sn) * l, lerp(lerp(72, 44, f), 246, sn) * l]; im.data.set([q[0], q[1], q[2], 255], k); }
+    g.putImageData(im, 0, 0); this.mapImg = c;
+  }
+  setHeli(type) { const old = this.heli; this.type = type; if (old) this.scene.remove(old.group); this.heli = new Heli(type, this.gltf[type]); this.scene.add(this.heli.group); this.respawn(true); }
+  setTime(i) { this.timeI = (i + TIMES.length) % TIMES.length; const t = TIMES[this.timeI], el = t.el * Math.PI / 180, az = t.az * Math.PI / 180; U.uSunDir.value.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)); U.uCover.value = t.cover; U.uCamPos.value.set(0, 300, 0); this.terrain.bakeSun(); this.atmo.relight(this.scene, this.sun); this.fx.u.uSunCol.value.copy(this.atmo.sunColor); this.atmo.finalPass.uniforms.uExp.value = [1.7, 1.2, 2.3, 1.9][this.timeI]; save('time', this.timeI); }
+  applyQuality() { this.res = 1; const q = QUAL[this.quality]; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.resize(); }
+  resize() { const q = QUAL[this.quality], d = q.px * Math.min(devicePixelRatio || 1, 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); }
+
+  ground = (x, z) => Math.max(this.terrain.surface(x, z), this.bases.deck(x, z));
+  // What beginner mode must stay above when moving: ground, tree tops, base buildings.
+  floor = (x, z) => { const g = this.ground(x, z), b = this.bases.nearest({ x, z }); return g + (b.dist < 70 ? 24 : Math.max(this.terrain.attrAt(x, z, 2), this.terrain.attrAt(x + 9, z, 2), this.terrain.attrAt(x - 9, z, 2), this.terrain.attrAt(x, z + 9, 2), this.terrain.attrAt(x, z - 9, 2)) > 20 ? 25 : 9); };
+  threat() { return 1 + Math.min(this.level, 12) * .08; }
+  respawn(first) {
+    const h = this.heli, p = first ? this.bases.pads[0] : this.bases.nearest(h.pos).pad; h.t = TYPES[this.type]; const running = this.mode === 'beginner';
+    h.reset(_a.set(p.x, p.y + .3, p.z), -.6, running); h.hold = null; h.safe = true; this.safeT = 6; h.group.visible = true; this.aim.yaw = -.6; this.aim.pitch = -.08; this.camYaw = -.6; this.input.coll = 0; this.input.trim.x = this.input.trim.y = 0; this.lock = null; this.lockT = 0; this.camSnap = true; this.boomT = 0;
+  }
+  start() {
+    for (const d of this.drones) this.scene.remove(d.mesh); for (const m of this.missiles) this.scene.remove(m.mesh); this.drones = []; this.sites = []; this.missiles = []; this.bullets = []; this.bolts = []; this.score = this.kills = 0; this.level = 1; this.lives = 3; this.respawn(true);
+    for (let i = 0; i < 3; i++) this.newSite(i === 0); this.school = this.mode === 'advanced' ? new School() : null; this.play();
+    this.hud.say(this.mode === 'advanced' ? 'Cold start. Flight school is at the bottom of the screen.' : 'Hold SPACE to lift off. Hunt the red contacts.', '#ffc24b', 6);
+  }
+  play() { this.state = 'play'; this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('menu').hidden = $('pause').hidden = $('over').hidden = true; this.input.lock(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
+  pause() { if (this.state !== 'play') return; this.state = 'pause'; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); $('pause').hidden = false; }
+  gameOver() { this.state = 'over'; this.playing = false; this.input.active = false; document.exitPointerLock?.(); this.snd.mute(true); const best = Math.max(+load('best', 0), this.score); save('best', best); $('final').textContent = `${this.score.toLocaleString()} points, ${this.kills} drones, threat level ${this.level}. Best: ${best.toLocaleString()}.`; $('over').hidden = false; }
+  setMode(m) { this.mode = m; save('mode', m); const h = this.heli; if (this.state === 'pause') { this.input.coll = h.onGround ? 0 : clamp(h.thrust / (9.81 * h.t.power), 0, 1); this.input.trim.x = this.input.trim.y = 0; this.aim.yaw = h.yaw; this.aim.pitch = -.08; h.hold = null; if (m === 'beginner') h.engine = true; this.school = m === 'advanced' && h.onGround ? new School() : null; } else h.engine = m === 'beginner', h.rpm = h.engine ? 1 : 0; this.syncMenu(); }
+
+  syncMenu() { document.querySelectorAll('[data-set]').forEach(b => { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String({ mode: this.mode, heli: this.type, quality: this.quality, time: this.timeI }[k]) === v); }); document.querySelectorAll('[data-keys]').forEach(e => { e.hidden = e.dataset.keys !== this.mode; }); $('best').textContent = (+load('best', 0)).toLocaleString(); }
+  wireMenu() {
+    document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); if (k === 'mode') this.setMode(v); if (k === 'heli') { save('heli', v); this.setHeli(v); } if (k === 'quality') { this.quality = v; save('quality', v); this.applyQuality(); } if (k === 'time') this.setTime(+v); this.syncMenu(); }));
+    $('go').onclick = () => this.start(); $('resume').onclick = () => this.play(); $('again').onclick = () => this.start(); $('quit').onclick = $('tomenu').onclick = () => { this.state = 'menu'; this.playing = false; $('pause').hidden = $('over').hidden = true; $('menu').hidden = false; for (const d of this.drones) this.scene.remove(d.mesh); this.drones = []; this.sites = []; this.respawn(true); this.syncMenu(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); }); this.syncMenu();
+  }
+
+  // enemies
+  newSite(near) {
+    const P = this.heli.pos; let p = V(), ok = false;
+    for (let k = 0; k < 40 && !ok; k++) { const a = Math.random() * 6.283, d = near ? 1300 + Math.random() * 500 : 1900 + Math.random() * 2200; p.set(P.x + Math.cos(a) * d, 0, P.z + Math.sin(a) * d); const g = this.terrain.surface(p.x, p.z); p.y = g + 70 + Math.random() * 70; ok = g < 1150 && this.bases.nearest(p).dist > 900 && this.sites.every(s => s.pos.distanceTo(p) > 1200); }
+    const s = { pos: p, drones: [] }, L = this.level, add = (k, n) => { for (let i = 0; i < n; i++) s.drones.push(this.spawn(k, _a.set(p.x + rr(80), p.y + rr(15), p.z + rr(80)), s)); };
+    if (L % 5 === 0 && !this.drones.some(d => d.kind === 'carrier')) { s.boss = true; p.y += 60; add('carrier', 1); add('scout', 2); }
+    else { add('scout', 2 + Math.min(2, L >> 2)); if (L > 1) add('hunter', 1 + Math.min(3, L >> 2)); if (L > 2) add('kamikaze', 1 + Math.min(3, L >> 3)); }
+    this.sites.push(s);
+  }
+  spawn(kind, p, site) { const d = new Drone(kind, p, site); this.drones.push(d); this.scene.add(d.mesh); if (!site) d.alert = true; return d; }
+  killDrone(d, byPlayer) {
+    const i = this.drones.indexOf(d); if (i < 0) return; this.drones.splice(i, 1); this.scene.remove(d.mesh); const k = d.kind === 'carrier' ? 4 : d.kind === 'hunter' ? 1.5 : 1.1; this.fx.explosion(d.pos, k, d.vel); this.snd.boom(d.pos.distanceTo(this.heli.pos) / k);
+    for (let n = 0; n < 4 * k; n++) this.wrecks.push({ p: d.pos.clone(), v: d.vel.clone().add(V(rr(22), Math.random() * 18, rr(22))), t: 0 });
+    if (this.lock === d) { this.lock = null; this.lockT = 0; }
+    if (byPlayer) { this.kills++; const s = Math.round(d.k.score * (this.mode === 'advanced' ? 1.5 : 1)); this.score += s; this.hud.say(`${d.k.name} DOWN  +${s}`, '#8dffb0', 2); }
+    const s = d.site; if (s) { s.drones = s.drones.filter(o => o !== d); if (!s.drones.length) { this.sites = this.sites.filter(o => o !== s); this.level++; this.score += 500; this.hud.say(`SWARM CLEARED  +500   THREAT ${this.level}`, '#ffc24b', 4); this.newSite(false); if (this.level % 5 === 0) this.hud.say('CARRIER DRONE DETECTED', '#ff5a45', 5); } }
+  }
+  canSee(a, b) { const d = _c.subVectors(b, a), L = d.length(); d.divideScalar(L || 1); return this.terrain.raycast(a, d, L) >= L - 2; }
+  enemyFire(d, dist) { const o = d.pos.clone(), t = dist / 210, e = dist * .028 / this.threat() + 1.2, a = this.heli.pos.clone().addScaledVector(this.heli.vel, t * .85).add(V(rr(e), rr(e), rr(e))); this.bolts.push({ p: o, v: a.sub(o).normalize().multiplyScalar(210), t: 0, dmg: d.kind === 'carrier' ? 6 : 4.5 }); this.snd.burst(.25 / (1 + dist / 200), .16, 1500, 500, 'bandpass'); }
+  hurt(n, from) { const h = this.heli; if (h.dead || h.safe) return; h.hp -= n; this.hurtK = Math.min(1.4, this.hurtK + n / 22); h.shake = Math.min(1.2, h.shake + n / 25); this.snd.hit(); if (from) for (let i = 0; i < 12; i++) this.fx.emit(SPARK, h.pos.x + rr(1), h.pos.y + rr(1), h.pos.z + rr(1), h.vel.x + rr(14), h.vel.y + rr(14), h.vel.z + rr(14), .5, .07, .05, 1, .6, .2, 1); if (h.hp <= 0) this.crash('Shot down'); }
+  crash(why) { const h = this.heli; if (h.dead) return; h.dead = true; h.hp = 0; h.group.visible = false; this.fx.explosion(h.pos, 2.6, h.vel); this.snd.boom(0); this.lives--; this.hud.say(why.toUpperCase(), '#ff5a45', 4); this.boomT = 3.6; for (let n = 0; n < 9; n++) this.wrecks.push({ p: h.pos.clone(), v: h.vel.clone().multiplyScalar(.4).add(V(rr(20), 6 + Math.random() * 16, rr(20))), t: 0 }); }
+
+  // weapons
+  lead(d) { const s = d.pos.distanceTo(this.heli.pos) / 850; return _b.copy(d.vel).sub(this.heli.vel).multiplyScalar(s).add(d.pos).clone(); }
+  aimRay() { const h = this.heli; if (this.mode === 'advanced') return { o: h.pos, d: h.fwd }; return { o: this.camera.position, d: _a.set(0, 0, -1).applyQuaternion(this.camera.quaternion).clone() }; }
+  weapons(dt) {
+    const h = this.heli, I = this.input, ray = this.aimRay(); let best = null, bs = Math.cos(this.mode === 'advanced' ? .42 : .20);
+    for (const d of this.drones) { const to = _b.subVectors(d.pos, ray.o), L = to.length(); if (L > 2400) continue; const c = to.dot(ray.d) / L + (d === this.lock ? .008 : 0); if (c > bs) { bs = c; best = d; } }
+    if (best !== this.lock) { this.lock = best; this.lockT = 0; } h.aimAt = best;
+    if (best && (this.losT = (this.losT || 0) - dt) <= 0) { this.losT = .2; this.los = this.canSee(h.pos, best.pos); }
+    if (best && this.los) { const b = this.lockT; this.lockT = Math.min(1, this.lockT + dt / .8); if (b < 1 && this.lockT >= 1) this.snd.beep(1350, .16); else if (this.lockT < 1 && Math.floor(b * 5) !== Math.floor(this.lockT * 5)) this.snd.beep(820, .05, .06); } else this.lockT = 0;
+
+    this.gunT = Math.max(0, (this.gunT || 0) - dt);
+    if (I.firing() && h.ammo > 0) while (this.gunT <= 0) {
+      this.gunT += 1 / h.t.rate; h.ammo--; const m = h.t.muzzles[h.ammo % h.t.muzzles.length], o = V(...m).applyQuaternion(h.q).add(h.pos), t = V();
+      const L = best && this.los ? this.lead(best) : null, D = L ? L.distanceTo(o) : 0;
+      if (this.mode === 'advanced') { if (L && D < 1300) t.copy(L); else t.copy(h.pos).addScaledVector(h.fwd, 900); }     // chin turret is slaved to the locked target
+      else { const near = L && D < 1300 && _b.subVectors(L, ray.o).normalize().dot(ray.d) > Math.cos(.05); if (near) t.copy(L); else t.copy(ray.o).addScaledVector(ray.d, Math.max(60, this.terrain.raycast(ray.o, ray.d, 1400))); }
+      const sp = .0035, v = t.sub(o).normalize().add(V(rr(sp), rr(sp), rr(sp))).multiplyScalar(850).add(h.vel); this.bullets.push({ p: o, v, t: 0, n: h.ammo }); this.fx.emit(FLASH, o.x, o.y, o.z, h.vel.x, h.vel.y, h.vel.z, .05, 1.0, 1.7, 1, .7, .35, .8); this.snd.gun(); h.shake = Math.max(h.shake, .05); if (h.ammo <= 0) { this.hud.say('GUN EMPTY: LAND ON A HELIPAD TO REARM', '#ffc24b'); break; }
+    }
+    if (I.missile()) {
+      if (!h.msl) this.hud.say('NO MISSILES: LAND ON A HELIPAD TO REARM', '#ffc24b'); else if (!best || this.lockT < 1) this.hud.say('NO LOCK: HOLD THE RETICLE ON A DRONE', '#ffc24b', 1.6);
+      else { h.msl--; this.side = -(this.side || 1); const o = V(this.side * 2, -.8, -.5).applyQuaternion(h.q).add(h.pos), mesh = new THREE.Mesh(this.mslGeo ||= new THREE.CylinderGeometry(.07, .09, 2.4, 8).rotateX(Math.PI / 2), this.mslMat ||= new THREE.MeshStandardMaterial({ color: 0xd8dcd8, roughness: .5 })); this.scene.add(mesh); this.missiles.push({ p: o, v: h.vel.clone().addScaledVector(h.fwd, 40), d: best, t: 0, mesh }); this.snd.missile(); }
+    }
+  }
+  projectiles(dt) {
+    const str = [], fx = this.fx, h = this.heli, step = V();
+    this.bullets = this.bullets.filter(b => {
+      b.t += dt; b.v.y -= 9.8 * dt; const L = step.copy(b.v).multiplyScalar(dt).length(), dir = _a.copy(step).divideScalar(L); let hit = null, hd = L;
+      for (const d of this.drones) { const to = _b.subVectors(d.pos, b.p), a = clamp(to.dot(dir), 0, L), q = to.addScaledVector(dir, -a).length(); if (q < d.k.r * (this.mode === 'beginner' ? 1.35 : 1.05) && a < hd) { hd = a; hit = d; } }
+      if (hit) { hit.hp -= h.t.dmg; hit.alert = true; if (hit.site) hit.site.drones.forEach(o => { o.alert = true; }); this.hitFlash = .1; const p = _b.copy(b.p).addScaledVector(dir, hd); for (let i = 0; i < 6; i++) fx.emit(SPARK, p.x, p.y, p.z, hit.vel.x + rr(20), hit.vel.y + rr(20), hit.vel.z + rr(20), .4, .09, .05, 1, .7, .3, 1); if (hit.hp <= 0) this.killDrone(hit, true); return false; }
+      b.p.add(step); const g = this.terrain.surface(b.p.x, b.p.z);
+      if (b.p.y < g) { const wet = g <= WATER + .01, c = wet ? .55 : g > 950 ? .75 : .2; for (let i = 0; i < 4; i++) fx.emit(DUST, b.p.x, g + .3, b.p.z, rr(2), 4 + Math.random() * 7, rr(2), .9, .4, 2.4, c, c, c * .92, .6); return false; }
+      if (b.n % 2 === 0) str.push({ a: b.p.clone().addScaledVector(dir, -16), b: b.p, w: .07, c: [16, 7, 1.6] }); return b.t < 2.2;
+    });
+    this.bolts = this.bolts.filter(b => { b.t += dt; b.p.addScaledVector(b.v, dt); str.push({ a: b.p.clone().addScaledVector(b.v, -.028), b: b.p, w: .16, c: [18, 1.6, .9] }); if (!h.dead && b.p.distanceTo(h.pos) < 3.1) { this.hurt(b.dmg, b.p); return false; } return b.t < 5 && b.p.y > this.terrain.surface(b.p.x, b.p.z); });
+    this.missiles = this.missiles.filter(m => {
+      m.t += dt; if (!this.drones.includes(m.d)) m.d = null; const s0 = m.v.length(), s = Math.min(270, s0 + 190 * dt), dir = m.v.clone().divideScalar(s0);
+      if (m.d && m.t > .15) { const w = _b.copy(m.d.vel).multiplyScalar(m.d.pos.distanceTo(m.p) / Math.max(s, 60)).add(m.d.pos).sub(m.p).normalize(), an = Math.acos(clamp(w.dot(dir), -1, 1)); if (an > 1e-3) dir.lerp(w, Math.min(1, 3.2 * dt / an)).normalize(); }
+      m.v.copy(dir).multiplyScalar(s); const n = Math.ceil(s * dt / 1.5); for (let i = 0; i < n; i++) { const k = i / n; fx.emit(SMOKE, m.p.x + m.v.x * dt * k, m.p.y + m.v.y * dt * k, m.p.z + m.v.z * dt * k, rr(1), rr(1), rr(1), 1.6 + Math.random(), .25, 2.1, .62, .62, .64, .5); } m.p.addScaledVector(m.v, dt); fx.emit(FLASH, m.p.x - dir.x * 1.4, m.p.y - dir.y * 1.4, m.p.z - dir.z * 1.4, m.v.x, m.v.y, m.v.z, .05, .8, 1.3, 1, .6, .25, 1);
+      m.mesh.position.copy(m.p); m.mesh.lookAt(_a.copy(m.p).add(dir)); let boom = m.t > 9 || m.p.y < this.terrain.surface(m.p.x, m.p.z);
+      if (m.d && m.d.pos.distanceTo(m.p) < m.d.k.r + s * dt) { const d = m.d; d.hp -= 160; this.hitFlash = .3; if (d.hp <= 0) this.killDrone(d, true); boom = true; }
+      if (boom) { fx.explosion(m.p, .9); this.snd.boom(m.p.distanceTo(h.pos)); this.scene.remove(m.mesh); } return !boom;
+    });
+    this.wrecks = this.wrecks.filter(w => { w.t += dt; w.v.y -= 9.8 * dt; w.p.addScaledVector(w.v, dt); if (Math.random() < dt * 50) { fx.emit(FIRE, w.p.x, w.p.y, w.p.z, 0, 0, 0, .35, .5, .9, 1, 1, 1, .8); fx.emit(SMOKE, w.p.x, w.p.y, w.p.z, rr(1), rr(1), rr(1), 2, .4, 2.6, .07, .07, .07, .6); } return w.t < 4 && w.p.y > this.terrain.surface(w.p.x, w.p.z); });
+    fx.streaks(str);
+  }
+
+  heliStep(dt) {
+    const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null;
+    if (h.dead) { if (this.state === 'play' && (this.boomT -= dt) <= 0) { if (this.lives <= 0) this.gameOver(); else this.respawn(); } return; }
+    if (this.mode === 'beginner' || !active) cmd = active ? { ...I.beginner(this.aim, dt, 1), floor: this.floor } : { fwd: 0, side: 0, climb: h.onGround ? -1 : 0, yaw: h.yaw, floor: this.floor }; else { ctl = I.advanced(dt, 1); if (I.hit('KeyI')) { h.engine = !h.engine; this.hud.say(h.engine ? 'ENGINE START' : 'ENGINE OFF', '#ffc24b', 2); } }
+    if (this.state === 'menu' && !h.engine) { h.animate(dt); return; }
+    const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))), sd = dt / n; h.impact = 0; h.shake = damp(h.shake, 0, 3, dt); for (let i = 0; i < n; i++) h.step(sd, ctl, this.ground, cmd); h.animate(dt); if (!active) return;
+    // consequences
+    if (h.impact > 9 || h.strike) { this.crash(h.strike ? 'Rotor strike' : 'Crashed'); return; } if (h.impact > 3.6) { h.safe = false; this.hurt((h.impact - 3.6) * 11); this.hud.say('HARD LANDING', '#ffc24b', 2); if (h.dead) return; }
+    if (h.pos.y - 2.2 < WATER && this.terrain.height(h.pos.x, h.pos.z) < WATER - .3 && this.bases.deck(h.pos.x, h.pos.z) < 0) { this.crash('Lost in the water'); return; }
+    if (h.agl < 22) { const sp = h.vel.length(), cab = this.forest.hit(h.pos.x, h.pos.y, h.pos.z, 1.6), rot = !cab && this.forest.hit(h.pos.x + h.up.x * 2.4, h.pos.y + 2.4, h.pos.z + h.up.z * 2.4, 5.2); if (cab && sp > 14 && this.mode === 'advanced') { this.crash('Flew into the trees'); return; } if (cab || rot) { h.safe = false; this.hurt(dt * (cab ? 45 : 26), h.pos); if (Math.random() < .5) this.fx.emit(DUST, h.pos.x + rr(4), h.pos.y + 1, h.pos.z + rr(4), rr(9), rr(5), rr(9), 1.4, .3, .8, .04, .09, .03, .9); if (h.dead) return; } }
+    if (this.bases.hit(h.pos, 2.5)) { this.crash('Hit a building'); return; }
+    if (h.safe && (this.safeT -= dt) <= 0) h.safe = false;
+    // helipad service
+    const near = this.bases.nearest(h.pos); if (h.onGround && near.dist < 14 && h.speed < 1 && (h.hp < h.t.hp || h.ammo < h.t.gun || h.msl < h.t.msl)) { h.hp = Math.min(h.t.hp, h.hp + 16 * dt); h.ammo = Math.min(h.t.gun, h.ammo + Math.ceil(h.t.gun * .2 * dt)); this.rearm = (this.rearm || 0) + dt; if (this.rearm > .7 && h.msl < h.t.msl) { h.msl++; this.rearm = 0; this.snd.beep(620, .06); } this.hud.say('REPAIRING AND REARMING', '#8dffb0', .6); }
+    // rotor wash
+    if (h.agl < 22 && h.rpm > .5) { const g = this.ground(h.pos.x, h.pos.z), wet = g <= WATER + .01, deck = near.dist < 16, c = wet ? [.6, .66, .7] : g > 900 ? [.85, .88, .94] : [.34, .30, .22], k = (1 - h.agl / 22) * h.load * h.rpm * (deck ? .25 : 1); let q = 60 * dt * k; while (q > Math.random()) { q--; const a = Math.random() * 6.283, R = 4 + Math.random() * 5, s = 9 + Math.random() * 13, x = h.pos.x + Math.cos(a) * R, z = h.pos.z + Math.sin(a) * R; this.fx.emit(DUST, x, this.ground(x, z) + .4, z, Math.cos(a) * s, 1 + Math.random() * 2, Math.sin(a) * s, 1.3 + Math.random() * 1.2, .9, 5, c[0], c[1], c[2], .32); } }
+    if (h.hp < h.t.hp * .4 && Math.random() < dt * 30) this.fx.emit(SMOKE, h.pos.x + rr(.4), h.pos.y + 1.4, h.pos.z + rr(.4), h.vel.x * .3, 1, h.vel.z * .3, 2.6, .5, 3.4, .06, .06, .06, .6);
+    if (this.school) this.school.update(dt, this);
+  }
+  cameraStep(dt) {
+    const c = this.camera, h = this.heli;
+    if (this.state === 'menu') { this.menuT += dt; const a = this.menuT * .07 - .55; c.position.set(h.pos.x + Math.cos(a) * 17, h.pos.y + 2.2 + Math.sin(a * .6) * 1.2, h.pos.z + Math.sin(a) * 17); c.position.y = Math.max(c.position.y, this.ground(c.position.x, c.position.z) + 1.4); _a.copy(h.pos); _a.y += .8; c.up.set(0, 1, 0); c.lookAt(_a); c.setViewOffset(1000, 1000, -190, 0, 1000, 1000); return; }
+    if (c.view?.enabled) c.clearViewOffset();
+    let yaw, pitch; if (this.mode === 'beginner') { yaw = this.aim.yaw; pitch = this.aim.pitch; } else { let d = h.yaw - this.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.camYaw += d * (1 - Math.exp(-5 * dt)); yaw = this.camYaw; pitch = clamp(Math.asin(clamp(h.fwd.y, -1, 1)) * .45, -.5, .5) - .10; }
+    if (this.input.hit('KeyV')) this.cockpit = !this.cockpit;
+    const dir = _a.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); c.up.set(0, 1, 0);
+    if (this.cockpit) { c.position.set(0, -.55, -5.6).applyQuaternion(h.q).add(h.pos); if (this.mode === 'advanced') { c.quaternion.copy(h.q); } else c.lookAt(_b.copy(c.position).add(dir)); h.group.visible = !h.dead; }
+    else {
+      const back = 20 + Math.min(5, h.speed * .05), want = _b.copy(h.pos).addScaledVector(dir, -back); want.y += 6; const g = this.ground(want.x, want.z) + 1.6; if (want.y < g) want.y = g;
+      this.camOff = this.camOff || V(); const off = want.sub(h.pos); if (this.camSnap) { this.camOff.copy(off); this.camSnap = false; } else this.camOff.lerp(off, 1 - Math.exp(-14 * dt)); c.position.copy(h.pos).add(this.camOff); c.lookAt(_c.copy(c.position).add(dir));
+      if (this.mode === 'advanced') c.rotateZ(Math.atan2(-V(1, 0, 0).applyQuaternion(h.q).y, 1) * -.25);
+    }
+    const s = h.shake * .02; if (s > 1e-4) { c.rotateX(rr(s)); c.rotateY(rr(s)); } const f = 62 + clamp(h.speed - 40, 0, 40) * .2; if (Math.abs(c.fov - f) > .05) { c.fov = damp(c.fov, f, 2, dt); c.updateProjectionMatrix(); }
+  }
+  frame() {
+    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000); this.ms = lerp(this.ms || 16, now - this.last, .05); this.last = now; if (this.state === 'pause' && !this.once) return; this.once = false; this.autoScale(dt); this.tick(dt); this.render();
+  }
+  // Hold a playable frame rate on slow graphics chips by rendering fewer pixels.
+  autoScale(dt) {
+    if (this.state !== 'play' || document.hidden) { this.asT = 0; return; } this.asT = (this.asT || 0) + dt; if (this.asT < 2.5) return; this.asT = 0;
+    const r = this.ms > 27 ? Math.max(.5, this.res - .12) : this.ms < 14 ? Math.min(1, this.res + .08) : this.res; if (Math.abs(r - this.res) > .01) { this.res = r; this.resize(); }
+  }
+  tick(dt) {
+    U.uTime.value += dt; this.time += dt; const I = this.input;
+    if (this.state === 'play') { if (I.hit('Escape') || I.hit('KeyP')) { this.pause(); return; } if (I.hit('KeyT')) { this.setTime(this.timeI + 1); this.hud.say(TIMES[this.timeI].n, '#eef4f1', 2); } if (I.hit('KeyH')) { this.pause(); return; } }
+    this.heliStep(dt); this.cameraStep(dt); this.camera.updateMatrixWorld();
+    if (this.playing) { if (this.state === 'play' && !this.heli.dead) this.weapons(dt); for (const d of [...this.drones]) d.update(dt, this); for (const s of this.sites) if (!s.boss && s.pos.distanceTo(this.heli.pos) > 6500) { s.drones.forEach(d => { this.scene.remove(d.mesh); }); this.drones = this.drones.filter(d => d.site !== s); this.sites = this.sites.filter(o => o !== s); this.newSite(false); break; } }
+    this.projectiles(dt); this.hurtK = damp(this.hurtK, 0, 2.2, dt); this.hitFlash -= dt; const h = this.heli; this.snd.engine(h.dead ? 0 : h.rpm, clamp(h.load, 0, 1.6), h.speed || 0);
+    this.fx.u.uSnowAmt.value = damp(this.fx.u.uSnowAmt.value, smoothstep(700, 1000, this.camera.position.y) * (1 - smoothstep(1700, 2000, this.camera.position.y)) * .9, .8, dt); this.fx.snow.visible = this.fx.u.uSnowAmt.value > .02; this.atmo.finalPass.uniforms.uHurt.value = this.hurtK;
+  }
+  render() {
+    const c = this.camera, h = this.heli, s = this.sun; this.r.info.reset(); this.frustum ||= new THREE.Frustum(); this.frustum.setFromProjectionMatrix(this.pm = (this.pm || new THREE.Matrix4()).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    this.bases.update(h.pos); this.terrain.update(c, this.frustum); this.forest.update(c.position, this.warm ? 3 : 200); this.warm = true;
+    // the shadow map covers the area just ahead of the camera, snapped to texels so shadows do not crawl
+    const R = 130, k = s.shadow.camera; if (k.right !== R) { k.left = k.bottom = -R; k.right = k.top = R; k.updateProjectionMatrix(); }
+    const f = _a.set(0, 0, -1).applyQuaternion(c.quaternion); f.y = 0; f.normalize(); _b.copy(h.pos).addScaledVector(f, 70); _b.y = Math.min(_b.y, this.terrain.surface(_b.x, _b.z) + 60); const tx = 2 * R / s.shadow.mapSize.x, L = U.uSunDir.value; const X = _c.set(0, 1, 0).cross(L).normalize(), Y = L.clone().cross(X); const a = Math.round(_b.dot(X) / tx) * tx, b = Math.round(_b.dot(Y) / tx) * tx, d = _b.dot(L); s.target.position.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(L, d); s.position.copy(s.target.position).addScaledVector(L, 600);
+    this.fx.flush(); this.atmo.render(this.scene, c, this.fx); this.hud.draw(this);
+  }
+}
+
+// Advanced mode teaches the real procedure: start, lift to a hover, hold it, transition, approach, land.
+class School {
+  constructor() {
+    this.i = 0; this.prog = 0; this.steps = [
+      { name: 'START UP', text: ['Press I to start the engine. Keep the collective down (S).', 'Wait for the rotor to reach 100 %.'], ok: h => h.rpm > .97, hold: .3 },
+      { name: 'LIFT OFF', text: ['Raise the collective slowly with W until the skids leave the ground.', 'Torque swings the nose right: hold it straight with left pedal (A).'], ok: h => !h.onGround && h.agl > 1.5, hold: .5 },
+      { name: 'HOVER', text: ['Hold 5 to 80 ft with little drift for 5 seconds. Tiny cyclic inputs (mouse or arrows).', 'Stop drift by tilting against it, then level. X centres the stick.'], ok: h => h.agl > 1.5 && h.agl < 25 && h.speed < 3.5, hold: 5 },
+      { name: 'TRANSITION', text: ['Ease the cyclic forward and add a little collective.', 'Lift jumps near 20 kt (translational lift). Accelerate past 60 kt.'], ok: h => h.speed > 31, hold: 1 },
+      { name: 'APPROACH', text: ['Return towards a helipad (green marker). Cyclic back to slow down, collective down to descend.', 'Below 20 kt keep the descent under 1,000 fpm, or you sink into your own downwash.'], ok: (h, g) => g.bases.nearest(h.pos).dist < 120 && h.speed < 10, hold: .5 },
+      { name: 'LAND', text: ['Come to a hover over the pad, then lower the collective gently.', 'Touch down below 400 fpm without sideways drift, then collective fully down.'], ok: h => h.onGround && h.coll < .15, hold: 1 },
+    ];
+  }
+  update(dt, g) { const s = this.steps[this.i], ok = s.ok(g.heli, g); this.t = ok ? (this.t || 0) + dt : 0; this.prog = clamp(this.t / s.hold, 0, 1); if (this.prog >= 1) { this.i++; this.t = this.prog = 0; g.snd.beep(990, .12); if (this.i >= this.steps.length) { g.school = null; g.score += 1000; g.hud.say('FLIGHT SCHOOL COMPLETE  +1000', '#8dffb0', 5); } else g.hud.say(s.name + ' COMPLETE', '#8dffb0', 2); } }
+}
+
+const game = window.dkill = new Game();
+game.init().catch(e => { console.error(e); $('status').textContent = e.message; $('fill').style.background = '#ff5a45'; });

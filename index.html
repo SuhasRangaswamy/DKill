@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DKill: drone hunter</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<canvas id="hud"></canvas>
+
+<section id="load" class="cover"><h1>DKILL</h1><div class="track"><i id="fill"></i></div><p id="status" role="status">Loading</p></section>
+
+<section id="menu" class="side" hidden>
+  <h1>DKILL</h1>
+  <p class="lead">Drone swarms hold the valleys. Take a helicopter up and clear them.</p>
+  <h2>Helicopter</h2>
+  <div class="cards">
+    <button data-set="heli:viper"><b>AH-1Z Viper</b><span>Fast and nimble. Chin cannon, 8 missiles.</span></button>
+    <button data-set="heli:venom"><b>UH-1Y Venom</b><span>Tough and steady. Twin miniguns, 4 missiles.</span></button>
+  </div>
+  <h2>Controls</h2>
+  <div class="cards">
+    <button data-set="mode:beginner"><b>Beginner</b><span>Point and fly. Hovers and levels itself, avoids terrain.</span></button>
+    <button data-set="mode:advanced"><b>Advanced</b><span>Collective, cyclic, pedals. Nothing flies itself. Score × 1.5.</span></button>
+  </div>
+  <div class="keys" data-keys="beginner"><p><kbd>Mouse</kbd> aim and turn</p><p><kbd>W</kbd><kbd>S</kbd> forward, back</p><p><kbd>A</kbd><kbd>D</kbd> slide sideways</p><p><kbd>Space</kbd><kbd>C</kbd> up, down</p><p><kbd>Shift</kbd> full speed</p></div>
+  <div class="keys" data-keys="advanced"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p><p><kbd>X</kbd> centre the stick</p></div>
+  <button id="go" class="go">Take off</button>
+  <p class="foot">Best score <b id="best">0</b></p>
+</section>
+
+<section id="pause" class="side" hidden>
+  <h1>PAUSED</h1>
+  <button id="resume" class="go">Resume</button>
+  <h2>Controls</h2>
+  <div class="row"><button data-set="mode:beginner">Beginner</button><button data-set="mode:advanced">Advanced</button></div>
+  <div class="keys" data-keys="beginner"><p><kbd>Mouse</kbd> aim and turn</p><p><kbd>W</kbd><kbd>S</kbd> forward, back</p><p><kbd>A</kbd><kbd>D</kbd> slide sideways</p><p><kbd>Space</kbd><kbd>C</kbd> up, down</p><p><kbd>Shift</kbd> full speed</p></div>
+  <div class="keys" data-keys="advanced"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Mouse</kbd> or <kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p><p><kbd>X</kbd> centre the stick</p></div>
+  <div class="keys"><p><kbd>Left click</kbd> or <kbd>F</kbd> gun</p><p><kbd>Right click</kbd> or <kbd>G</kbd> missile</p><p><kbd>V</kbd> nose camera</p><p><kbd>T</kbd> time of day</p><p>Land on a green helipad to repair and rearm.</p></div>
+  <h2>Time of day</h2>
+  <div class="row"><button data-set="time:0">Morning</button><button data-set="time:1">Midday</button><button data-set="time:2">Golden</button><button data-set="time:3">Overcast</button></div>
+  <h2>Graphics</h2>
+  <div class="row"><button data-set="quality:low">Low</button><button data-set="quality:medium">Medium</button><button data-set="quality:high">High</button></div>
+  <button id="quit" class="plain">Leave to main menu</button>
+</section>
+
+<section id="over" class="cover dim" hidden><h1>MISSION OVER</h1><p id="final"></p><button id="again" class="go">Fly again</button><button id="tomenu" class="plain">Main menu</button></section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

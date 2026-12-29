@@ -1,2 +1,177 @@
 # DKill
-Game of hunting drones
+
+An open-world helicopter game that runs in the browser. Drone swarms hold the valleys: take off, hunt them down,
+and land to repair and rearm before the next one.
+
+- [Run the game](#run-the-game)
+- [How to play](#how-to-play)
+- [Controls](#controls)
+- [Flying in advanced mode](#flying-in-advanced-mode)
+- [Game details](#game-details)
+- [Troubleshooting](#troubleshooting)
+- [Code guide](#code-guide)
+
+## Run the game
+
+You need:
+
+- Python 3.7 or newer (only to serve the files; there is nothing to install or build)
+- a desktop browser with WebGL 2, such as a current Chrome, Edge or Firefox
+- an internet connection, because three.js loads from cdn.jsdelivr.net
+
+From the project folder:
+
+```
+python serve.py
+```
+
+Open <http://localhost:8123>. To use another port, add it to the command: `python serve.py 9000`.
+Press Ctrl+C in the terminal to stop the server.
+
+The first start builds the world, which takes about 15 seconds. The browser keeps the result, so later starts take a few seconds.
+Opening `index.html` directly does not work: browsers block JavaScript modules loaded from a file.
+
+## How to play
+
+1. Choose a helicopter and a control mode, then press **Take off**. New to it? Choose **Beginner**.
+2. Lift off. In beginner mode, hold `Space`.
+3. Find a swarm. Swarms are the red marks on the minimap and compass, with the distance shown in the world.
+4. Shoot. Hold the reticle near a drone to select it, and aim at the small amber circle, which shows where the drone will be when
+   your rounds arrive. Keep holding until the box turns red, then fire a missile.
+5. Clear the whole swarm. That raises the threat level, and a new, harder swarm appears.
+6. Land on a helipad (green markers) and stay still to repair and rearm.
+
+You have three lives. You lose one when the airframe reaches zero, or when you hit the ground, a building or water.
+Trees damage the helicopter, and in advanced mode flying into them at speed destroys it. You restart at the nearest helipad.
+
+**Tips**
+
+- Keep moving. Hunters and carriers hit a hovering helicopter far more often than a moving one.
+- Shoot kamikazes first. They fly straight at you and explode.
+- Ridges block both enemy fire and missile locks, so use them as cover.
+
+## Controls
+
+### Both modes
+
+| Input | Action |
+|---|---|
+| Left click or `F` | Gun |
+| Right click or `G` | Missile (needs a lock) |
+| `V` | Nose camera on or off |
+| `T` | Change the time of day |
+| `Esc` or `P` | Pause: controls, control mode, time of day, graphics |
+
+### Beginner
+
+The helicopter hovers and levels itself, and climbs over terrain, trees and buildings in its path.
+
+| Input | Action |
+|---|---|
+| Mouse or arrow keys | Aim and turn |
+| `W` / `S` | Forward / back |
+| `A` / `D` | Slide left / right |
+| `Space` / `C` | Up / down |
+| `Shift` | Full speed |
+
+### Advanced
+
+Nothing flies itself. Drones are worth 1.5 times the points.
+
+| Input | Action |
+|---|---|
+| `I` | Engine on / off |
+| `W` / `S` | Collective up / down (stays where you leave it) |
+| Mouse | Cyclic stick (stays where you put it) |
+| Arrow keys | Cyclic, springs back when released |
+| `A` / `D` | Left / right pedal |
+| `X` or middle click | Centre the cyclic |
+
+### Gamepad
+
+| Input | Beginner | Advanced |
+|---|---|---|
+| Left stick | Move | Collective and pedals |
+| Right stick | Aim and turn | Cyclic |
+| A / B | Up / down | |
+| Left bumper | Full speed | |
+| Right / left trigger | Gun / missile | Gun / missile |
+
+## Flying in advanced mode
+
+Flight school runs at the bottom of the screen and checks each step. Finishing it earns 1,000 points.
+
+1. **Start up.** Keep the collective down and press `I`. Wait for the rotor to reach 100 %.
+2. **Take off.** Raise the collective slowly. The helicopter lifts at a little under half. Torque swings the nose right, so hold left pedal.
+3. **Hover.** Use tiny cyclic inputs. Tilt against any drift, then level. The amber line on the collective gauge marks hover power.
+4. **Transition.** Ease the cyclic forward and add collective. Lift jumps near 20 knots.
+5. **Approach.** Bring the cyclic back to slow down and lower the collective to descend.
+6. **Land.** Hover over the pad and lower the collective gently. The helicopter floats on ground effect just above the pad, so keep
+   lowering it to settle. Touch down slowly without sideways drift, then put the collective fully down.
+
+| What the flight model does | What to do |
+|---|---|
+| **Vortex ring state:** descending fast and nearly vertically, you sink into your own downwash | Cyclic forward, collective down |
+| **Retreating-blade stall:** above about 150 knots the nose rises and the helicopter rolls left | Slow down |
+| **Autorotation:** with the engine off, the descent keeps the rotor turning | Collective fully down, then raise it just before touchdown |
+
+## Game details
+
+### Helicopters
+
+| | AH-1Z Viper | UH-1Y Venom |
+|---|---|---|
+| Role | Fast and nimble | Tough and steady |
+| Airframe | 100 | 160 |
+| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds |
+| Guided missiles | 8 | 4 |
+
+### Drones
+
+| Drone | Behaviour | Points |
+|---|---|---|
+| Scout | Quadcopter. Unarmed, dodges when you aim at it | 100 |
+| Hunter | Six rotors. Circles you and fires bursts | 250 |
+| Kamikaze | Fast flying wing. Dives at you and explodes | 200 |
+| Carrier | Eight-rotor boss. Heavily armoured, fires long bursts and launches kamikazes | 2,000 |
+
+Clearing a swarm adds 500 points. Hunters join at threat level 2, kamikazes at level 3, and a carrier appears every fifth level.
+Your best score is saved in the browser.
+
+### World and graphics
+
+- A 16 km map that repeats without a seam, so you can fly in any direction for as long as you like. It has six helipads.
+- Mountains from layered noise and simulated erosion, with lakes and fir forests.
+- Rock, snow, grass and gravel PBR textures, generated on the graphics card at start-up.
+- Atmospheric scattering for the sky and distance haze, with four times of day.
+- Volumetric clouds that cast shadows and that you can fly through.
+- GPU particles for smoke, fire, sparks, rotor dust and snowfall.
+- Drones and helipads modelled entirely in code, and all sound synthesised in the browser.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Low frame rate | Pause and set Graphics to Low. The game also lowers its resolution by itself when it runs slowly |
+| A laptop uses the slower graphics chip | Windows Settings → System → Display → Graphics: set your browser to High performance, then restart it |
+| Stuck on the loading screen | Check the internet connection (three.js comes from a CDN) and the browser console |
+| "lacks floating-point textures" | Update the graphics driver, or use another browser |
+| Port already in use | Start with another port: `python serve.py 9000` |
+
+## Code guide
+
+| File | What it does |
+|---|---|
+| `index.html`, `style.css` | Page, menus |
+| `serve.py` | Local web server |
+| `src/main.js` | Game loop, weapons, swarms, camera, flight school |
+| `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
+| `src/drones.js`, `src/base.js` | Drone models and behaviour, helipads |
+| `src/worldgen.worker.js` | Heightmap, erosion, helipad sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
+| `src/terrain.js`, `src/trees.js` | Terrain, water and forest rendering |
+| `src/textures.js` | Cloud noise and PBR ground textures |
+| `src/atmosphere.js` | Sky, haze, clouds, bloom, tone mapping |
+| `src/particles.js` | GPU particles, snowfall, tracers |
+| `src/hud.js`, `src/audio.js` | Head-up display, sound |
+| `src/shared.js` | Shared settings and shader code |
+| `assets/` | Helicopter models and other assets. Sources and licences are in [assets/CREDITS.md](assets/CREDITS.md) |

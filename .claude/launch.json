@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "dkill", "runtimeExecutable": "python", "runtimeArgs": ["serve.py", "8123"], "port": 8123 }
+  ]
+}
