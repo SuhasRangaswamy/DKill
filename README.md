@@ -100,7 +100,7 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 | Input | Beginner | Advanced |
 |---|---|---|
 | `W` | Take off, fly fast | Throttle up |
-| `S` | Slow down; lined up with a runway, it lands itself | Throttle down |
+| `S` | Slow down; lined up with a runway, it lands itself. On the ground: brakes | Throttle down. On the ground with the throttle closed: brakes |
 | Mouse or arrow keys | Point where to go | Stick (`X` centres it) |
 | `A` / `D` | Turn left / right | Rudder |
 | `Shift` | Full power | |
@@ -188,7 +188,7 @@ In advanced mode, flight school teaches these steps:
 3. **Clean up.** Gear up (`G`), flaps up (`R`). Climb gently, never below 120 knots.
 4. **Turn.** Bank, then pull. If the aircraft shudders, you are close to a stall: ease off.
 5. **Approach.** Line up with a runway below 160 knots, gear down (`G`), flaps down (`R` twice), and fly through the green gates.
-6. **Land.** Cross the runway end at about 105 knots, close the throttle, raise the nose and let it settle. Then hold `B`.
+6. **Land.** Cross the runway end at about 105 knots, close the throttle, raise the nose and let it settle. Then hold `B` (or `S`) to brake; it stops in about 6 seconds.
 
 If it stalls, push the stick forward, add power, and level the wings once it is flying again.
 

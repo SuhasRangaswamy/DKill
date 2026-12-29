@@ -104,7 +104,7 @@ export class Plane {
     const Q = .00295 * V * V, near = 1 + .12 * Math.exp(-Math.max(0, this.agl) / 3), max = 1.45 + .5 * this.flapPos;
     let CL = (.25 + 5 * alpha + .5 * this.flapPos) * near; const a = Math.abs(alpha); this.stall = damp(this.stall, V > 20 && !this.onGround ? smoothstep(STALL - .025, STALL + .05, a) : 0, 10, dt);
     CL = clamp(CL, -1.1, max) * (1 - .42 * smoothstep(STALL, STALL + .16, a));
-    const CD = .021 + .055 * CL * CL + .028 * this.gearPos + .055 * this.flapPos + 1.1 * smoothstep(STALL - .03, 1.2, a) + .5 * beta * beta + (cmd && this.airbrake ? .055 : 0); const L = Q * CL; this.load = L / G; this.thrust = T;
+    const CD = .021 + .055 * CL * CL + .028 * this.gearPos + .055 * this.flapPos + 1.1 * smoothstep(STALL - .03, 1.2, a) + .5 * beta * beta + (cmd && this.airbrake ? .055 : 0); const L = Q * CL * (this.onGround ? 1 - .7 * this.brake : 1); this.load = L / G; this.thrust = T;
     const F = v4.set(0, -G, 0).addScaledVector(this.fwd, T);
     if (V > 1) { air.copy(this.vel).divideScalar(V); lift.crossVectors(right, air).normalize(); F.addScaledVector(lift, L).addScaledVector(air, -Q * CD).addScaledVector(right, -Q * beta * 1.15); }
     // stick -> turn rates
@@ -125,9 +125,11 @@ export class Plane {
       F.add(P); M.add(r.cross(P)); return N;
     };
     if (this.gearPos > .85) {
-      const b = .018 + .27 * this.brake; for (const p of MAIN) if (touch(p, 46, 6.5, b, .75)) down++;
+      const b = .018 + .12 * this.brake; for (const p of MAIN) if (touch(p, 46, 6.5, b, .75)) down++;
       const tail = touch(TAIL, 16, 3.2, .02, V < 22 ? .25 : .6); if (tail && V < 22) { const yr = -s.yaw * clamp(V / 7, 0, .75); this.w.y += (yr - this.w.y) * Math.min(1, 6 * dt); }
     }
+    // Most of the braking acts at the centre of gravity and ignores wheel load, so it bites from touchdown and cannot tip the nose over.
+    if (down) F.addScaledVector(roll, -clamp(this.vel.dot(roll) * 5, -6.5, 6.5) * this.brake * Math.min(1, down / 2));
     for (const p of HARD) touch(p, 60, 8, .5, .5, true);
     this.strike = false; { const p = PROP.clone().applyQuaternion(this.q).add(this.pos); if (this.rpm > .2 && this.up.y > 0 && p.y < ground(p.x, p.z)) this.strike = true; }
     M.applyQuaternion(qi.copy(this.q).invert()); this.w.x += M.x / INERTIA.x * dt; this.w.y += M.y / INERTIA.y * dt; this.w.z += M.z / INERTIA.z * dt; this.onGround = down > 0;
@@ -140,7 +142,7 @@ export class Plane {
     const k = smoothstep(.12, .34, this.rpm); this.disc.material.uniforms.k.value = k; this.disc.material.uniforms.ph.value = this.rot * .23; this.blades.visible = k < .8;
     const g = this.gear, f = 1 - this.gearPos, e = f * f * (3 - 2 * f), out = this.gearPos > .01; g.L.visible = g.R.visible = g.T.visible = g.doors.visible = out;
     g.L.rotation.x = -e * 1.5; g.R.rotation.x = e * 1.5; g.T.rotation.z = e * 1.35;
-    for (const { o, q } of this.flapNodes) o.quaternion.copy(q).multiply(qd.setFromAxisAngle(ax.set(0, 0, 1), -this.flapPos * .82));
+    for (const { o, q } of this.flapNodes) o.quaternion.copy(q).multiply(qd.setFromAxisAngle(ax.set(0, 0, 1), this.flapPos * .82));
   }
 }
 export function propDisc() {

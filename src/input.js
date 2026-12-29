@@ -66,7 +66,7 @@ export class Input {
     }
     const c = this.advanced(dt, 1, h); this.coll = clamp(this.coll + this.ax('KeyW', 'KeyS') * .22 * dt, 0, 1);
     if (this.hit('KeyG') && !h.onGround) h.gearDown = !h.gearDown; if (this.hit('KeyR')) h.flap = h.flap > .9 ? 0 : h.flap + .5; this.msl = false;
-    return { ...c, coll: this.coll, brake: this.k.has('KeyB') ? 1 : 0 };
+    return { ...c, coll: this.coll, brake: this.k.has('KeyB') || (h.onGround && this.coll < .03 && this.k.has('KeyS')) ? 1 : 0 };
   }
   hit(c) { const h = this.once.has(c); this.once.delete(c); return h; }
   ax(p, n) { return (this.k.has(p) ? 1 : 0) - (this.k.has(n) ? 1 : 0); }
