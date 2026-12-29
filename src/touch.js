@@ -1,5 +1,5 @@
-// Phone and tablet controls: an on-screen stick for throttle (collective) and torque pedals, the motion sensor
-// for turning and forward / back, and buttons for the weapons. A second stick stands in when there is no sensor.
+// Phone and tablet controls: a throttle (collective) slider, a yaw (torque pedal) slider, the motion sensor for
+// turning and forward / back, and buttons for the weapons. An on-screen stick stands in when there is no sensor.
 import { clamp } from './shared.js';
 
 export const isTouch = new URLSearchParams(location.search).has('touch') || matchMedia('(pointer: coarse)').matches;
@@ -15,9 +15,9 @@ export function tiltFrom(beta, gamma, screenAngle) {
 
 export class Touch {
   constructor(root, onButton) {
-    this.root = root; this.fire = false; this.msl = false; this.move = { x: 0, y: 0 }; this.alt = { x: 0, y: 0 }; this.look = { x: 0, y: 0 };
+    this.root = root; this.fire = false; this.msl = false; this.alt = { x: 0, y: 0 }; this.look = { x: 0, y: 0 };
     this.raw = null; this.zero = null; this.useTilt = true; this.sensorSeen = false; this.asked = 0;
-    this.stick(root.querySelector('#stickL'), this.move); this.stick(root.querySelector('#stickR'), this.alt);
+    this.thr = this.slider(root.querySelector('#thr'), true); this.yaw = this.slider(root.querySelector('#yaw'), false); this.stick(root.querySelector('#stickR'), this.alt);
     root.querySelectorAll('[data-btn]').forEach(b => {
       const k = b.dataset.btn;
       b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } b.classList.add('on'); if (k === 'fire') this.fire = true; else if (k === 'msl') this.msl = true; else onButton(k); });
@@ -33,6 +33,31 @@ export class Touch {
       this.sensorSeen = true; this.raw = tiltFrom(e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0);
     });
   }
+  // v runs from -1 to 1. What happens on release depends on the mode:
+  //   spring  back to the centre        stay  stays where it is        lever  the same, and picking it up does not make it jump
+  slider(el, vertical) {
+    const s = { el, v: 0, id: null, mode: 'spring', moved: false, knob: el.querySelector('i') }; let p0 = 0, v0 = 0;
+    const at = e => { const r = el.getBoundingClientRect(), k = vertical ? r.width : r.height; return vertical ? (r.bottom - k / 2 - e.clientY) / (r.height - k) * 2 - 1 : (e.clientX - r.left - k / 2) / (r.width - k) * 2 - 1; };
+    const set = e => { s.v = clamp(s.mode === 'lever' ? v0 + at(e) - p0 : at(e), -1, 1); s.moved = true; };
+    const end = e => { if (e.pointerId !== s.id) return; s.id = null; if (s.mode === 'spring') s.v = 0; };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); if (s.id !== null) return; s.id = e.pointerId; try { el.setPointerCapture(s.id); } catch { /* synthetic event */ } p0 = at(e); v0 = s.v; set(e); });
+    el.addEventListener('pointermove', e => { if (e.pointerId === s.id) set(e); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end);
+    return s;
+  }
+  setThrottleMode(m) { const s = this.thr; if (s.mode === m) return; s.mode = m; s.v = 0; s.moved = false; s.id = null; }
+  // The slider is the throttle itself (0..1). While nobody touches it, it shows what the game set.
+  lever(coll) {
+    this.setThrottleMode('lever'); const s = this.thr;
+    if (s.moved) { s.moved = false; return (s.v + 1) / 2; }
+    if (s.id === null) s.v = clamp(coll, 0, 1) * 2 - 1;
+    return coll;
+  }
+  centreSliders() { for (const s of [this.thr, this.yaw]) { s.v = 0; s.id = null; s.moved = false; } }
+  paint() {
+    for (const s of [this.thr, this.yaw]) { s.el.style.setProperty('--v', ((s.v + 1) / 2).toFixed(3)); s.el.dataset.mode = s.mode; }
+    this.thr.knob.textContent = this.thr.mode === 'lever' ? Math.round((this.thr.v + 1) * 50) + '%' : '';
+  }
   stick(el, out) {
     const knob = el.querySelector('i'); let id = null;
     const set = e => { const r = el.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * .75), y = -(e.clientY - r.top - R) / (R * .75); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out.x = x; out.y = y; knob.style.transform = `translate(${x * R * .6}px, ${-y * R * .6}px)`; };
@@ -44,13 +69,13 @@ export class Touch {
   // Must be called from a tap: iOS only grants motion access then.
   async enable() {
     this.asked = performance.now();
-    try { const D = window.DeviceOrientationEvent; if (D?.requestPermission) await D.requestPermission(); } catch { /* refused: the second stick takes over */ }
+    try { const D = window.DeviceOrientationEvent; if (D?.requestPermission) await D.requestPermission(); } catch { /* refused: the on-screen stick takes over */ }
     this.recentre();
   }
   recentre() { this.zero = null; }
-  release() { this.fire = this.msl = false; this.move.x = this.move.y = this.alt.x = this.alt.y = 0; this.root.querySelectorAll('i').forEach(i => { i.style.transform = ''; }); }
+  release() { this.fire = this.msl = false; this.alt.x = this.alt.y = 0; this.root.querySelector('#stickR i').style.transform = ''; this.yaw.v = 0; this.yaw.id = this.thr.id = null; if (this.thr.mode === 'spring') this.thr.v = 0; }
   get tilting() { return this.useTilt && this.sensorSeen; }
-  // -1..1 forward and right, from the sensor or from the second stick
+  // -1..1 forward and right, from the sensor or from the on-screen stick
   attitude() {
     if (!this.tilting) return { fwd: dead(this.alt.y, .08), right: dead(this.alt.x, .08) };
     if (!this.raw) return { fwd: 0, right: 0 };
@@ -58,6 +83,6 @@ export class Touch {
     const d = v => Math.atan2(Math.sin(v), Math.cos(v));
     return { fwd: dead(clamp(d(this.raw.fwd - this.zero.fwd) / .42, -1, 1), .07), right: dead(clamp(d(this.raw.right - this.zero.right) / .5, -1, 1), .07) };
   }
-  throttle() { return dead(this.move.y, .18); }
-  pedals() { return dead(this.move.x, .18); }
+  throttle() { return dead(this.thr.v, .14); }
+  pedals() { return dead(this.yaw.v, .12); }
 }

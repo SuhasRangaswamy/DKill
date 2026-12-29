@@ -47,12 +47,17 @@ export class Heli {
     // terrain guard: look along the flight path and climb early
     const sp = Math.hypot(this.vel.x, this.vel.z);
     let steep = 0;
-    if (sp > 7) for (const s of [.4, .8, 1.3, 2, 2.8, 3.8, 5]) {
+    const tn = this.onGround ? null : cmd.tunnel; if (tn && !(tn.inside && cmd.climb < 0 && sp < 12)) { climb = clamp((tn.y - this.pos.y) * (tn.d > 0 ? clamp(sp / (tn.d + 12), .12, .9) : .9) + tn.g * sp, -12, 12); this.hold = null; }
+    else if (sp > 7 && !tn) for (const s of [.4, .8, 1.3, 2, 2.8, 3.8, 5]) {
       const need = cmd.floor(this.pos.x + this.vel.x * s, this.pos.z + this.vel.z * s) + Math.min(8, sp * .12) - this.pos.y;
       if (need > 0) { climb = Math.max(climb, clamp(need / Math.max(.6, s - .5), 0, 26)); steep = Math.max(steep, need / s); this.hold = null; }
     }
     this.guard = steep > 9;
-    const slow = steep > 9 ? clamp(16 / steep, .12, 1) : 1, vx = (-sy * cmd.fwd + cy * cmd.side) * slow, vz = (-cy * cmd.fwd - sy * cmd.side) * slow;
+    const slow = steep > 9 ? clamp(16 / steep, .12, 1) : 1, tx = (-sy * cmd.fwd + cy * cmd.side) * slow, tz = (-cy * cmd.fwd - sy * cmd.side) * slow; let vx = tx, vz = tz;
+    if (tn) {                                                                        // keep the speed along the tunnel, steer to its middle
+      let a = tx * tn.ux + tz * tn.uz; const off = Math.max(Math.abs(tn.side) - 5, Math.abs(tn.y - this.pos.y) - 5, 0); if (tn.d > 0 && a > 0) a = Math.min(a, 8 + tn.d / (.25 + off * .12)); const l = clamp(-tn.side * .9, -16, 16);
+      vx = tn.ux * a - tn.uz * l; vz = tn.uz * a + tn.ux * l;
+    }
     const dr = this.dragAccel, a = v1.set(clamp(.9 * (vx - this.vel.x), -6, 6) - dr.x, clamp(2.2 * (climb - this.vel.y), -6, 9), clamp(.9 * (vz - this.vel.z), -6, 6) - dr.z);
     a.y += G;
     const h = Math.hypot(a.x, a.z), lim = a.y * .52; if (h > lim) { a.x *= lim / h; a.z *= lim / h; }

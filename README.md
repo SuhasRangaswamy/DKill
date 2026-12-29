@@ -31,7 +31,7 @@ python serve.py
 Open <http://localhost:8123>. To use another port, add it to the command: `python serve.py 9000`.
 Press Ctrl+C in the terminal to stop the server.
 
-The first start builds the world, which takes about 15 seconds. The browser keeps the result, so later starts take a few seconds.
+The first start builds the world, which takes about 20 seconds. The browser keeps the result, so later starts take a few seconds.
 Opening `index.html` directly does not work: browsers block JavaScript modules loaded from a file.
 
 ## How to play
@@ -44,13 +44,14 @@ Opening `index.html` directly does not work: browsers block JavaScript modules l
 5. Clear the whole swarm. That raises the threat level, and a new, harder swarm appears.
 6. Land at a base (green markers) and stay still to repair and rearm: helicopters on the helipad, the Mustang on the runway.
 
-You have three lives. You lose one when the airframe reaches zero, or when you hit the ground, a building or water.
+You have three lives. You lose one when the airframe reaches zero, or when you hit the ground, a building, a bridge or water.
 Trees damage the aircraft, and in advanced mode flying into them at speed destroys it. You restart at the nearest base.
 
 **Tips**
 
 - Keep moving. Hunters and carriers hit a hovering helicopter far more often than a moving one.
 - Shoot kamikazes first. They fly straight at you and explode.
+- Tunnels and bridges are wide enough to fly through and under. See [Roads, bridges and tunnels](#roads-bridges-and-tunnels).
 - Ridges block both enemy fire and missile locks, so use them as cover.
 
 ## Controls
@@ -139,22 +140,22 @@ Open the game on the phone and hold it sideways. Allow motion access if the brow
 
 | Control | Beginner | Advanced |
 |---|---|---|
-| Left stick up / down | Climb / descend | Throttle (collective): it stays where you leave it |
-| Left stick left / right | Torque pedals | Torque pedals |
+| Throttle slider (left edge) | Helicopter: climb / descend, springs back to hover. Mustang: fast / slow, stays where you leave it | Throttle (collective), 0 to 100 %. It stays where you leave it |
+| Yaw slider (beside it) | Torque pedals; steers the Mustang on the ground | Same |
 | Tilt top of phone away / back | Fly forward / back | Cyclic forward / back |
 | Tilt left / right | Turn | Bank (turns the helicopter in forward flight) |
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
 | **VIEW**, **CENTRE**, **II** | Cockpit view, set the current tilt as level, pause | Same, plus **ENGINE** |
 | Drag on the screen | Aim | Look around in the cockpit |
 
-In the Mustang, push the left stick up to take off and fly fast, and tilt to turn, climb and dive. In beginner mode, pull the left
-stick down near a runway to land. Gear and flaps move by themselves in both modes, and there is no missile button.
+In the Mustang, slide the throttle up to take off and fly fast, and tilt to turn, climb and dive. In beginner mode, slide the
+throttle down near a runway to land and brake. Gear and flaps move by themselves in both modes, and there is no missile button.
 
-- **Torque pedals switch off in forward flight** (above about 25 knots), so the nose stays steady while you shoot. Turn by tilting.
+- **The yaw slider switches off in forward flight** (above about 25 knots), so the nose stays steady while you shoot. Turn by tilting.
 - To help with aiming, the sight follows the nearest target ahead and the gun leads it.
 - In advanced mode on a phone, a stabiliser holds the attitude you tilt to and damps drift in the hover. With a keyboard and
   mouse, advanced mode has no such help.
-- No motion sensor, or you prefer not to tilt? Choose **Two sticks** in the pause menu.
+- No motion sensor, or you prefer not to tilt? Choose **On-screen stick** in the pause menu. It takes over from tilting; the sliders stay.
 - Motion sensors only work over HTTPS (such as GitHub Pages) or on `localhost`. A computer's address on your Wi-Fi
   (`http://192.168...`) will not give tilt control.
 
@@ -216,6 +217,18 @@ If it stalls, push the stick forward, add power, and level the wings once it is 
 Clearing a swarm adds 500 points. Hunters join at threat level 2, kamikazes at level 3, and a carrier appears every fifth level.
 Your best score is saved in the browser.
 
+### Roads, bridges and tunnels
+
+One road network joins all six bases, with six bridges and seven tunnels. The minimap shows it: pale lines are roads, white are bridges
+and dashed amber are tunnels.
+
+- **Tunnels** are 36 m wide, 25 m high and up to about 1,200 m long, with room for every aircraft. The Mustang's wings span 11 m.
+- **Flying through, beginner mode:** aim at an entrance. When you see **TUNNEL AHEAD**, the aircraft holds the centre line and you control
+  the speed. To skip the tunnel, turn away before the entrance. Touching a wall costs airframe and pushes you back.
+- **Flying through, advanced mode:** there is no help, and touching a wall destroys the aircraft.
+- **Bridges:** four of the six are high enough to fly under, but hitting the deck, a pier or a tower destroys the aircraft in
+  either mode. Helicopters can land on the deck. The cables are only for show.
+
 ### World and graphics
 
 - A 16 km map that repeats without a seam, so you can fly in any direction for as long as you like. It has six bases, each with a helipad and
@@ -247,9 +260,11 @@ Your best score is saved in the browser.
 | `src/main.js` | Game loop, weapons, swarms, camera, flight school |
 | `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
 | `src/plane.js` | Mustang flight model, beginner instructor and automatic landing |
-| `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sticks and tilt sensor |
+| `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sliders and tilt sensor |
 | `src/drones.js`, `src/base.js` | Drone models and behaviour; helipads and runways |
 | `src/worldgen.worker.js` | Heightmap, erosion, base sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
+| `src/roadplan.js` | Plans the road routes, bridges and tunnels, and shapes the ground for them. Raise `VERSION` in the file above after changing it |
+| `src/roads.js` | Road, bridge and tunnel models, their collisions, and beginner guidance through tunnels |
 | `src/terrain.js`, `src/trees.js` | Terrain, water and forest rendering |
 | `src/textures.js` | Cloud noise and PBR ground textures |
 | `src/atmosphere.js` | Sky, haze, clouds, bloom, tone mapping |

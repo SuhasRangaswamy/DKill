@@ -20,7 +20,7 @@ export class Input {
   // Phones: in forward flight the torque pedals do nothing, so the nose stays steady for shooting.
   forwardFlight(h) { const f = -(h.vel.x * Math.sin(h.yaw) + h.vel.z * Math.cos(h.yaw)); this.ff = this.touch ? smoothstep(9, 14, f) : 0; return this.ff; }
   touchBeginner(aim, dt, h) {
-    const T = this.touch, at = T.attitude(), ped = T.pedals() * (1 - this.forwardFlight(h));
+    const T = this.touch; T.setThrottleMode('spring'); const at = T.attitude(), ped = T.pedals() * (1 - this.forwardFlight(h));
     aim.yaw -= at.right * 1.25 * dt + ped * 1.3 * dt + T.look.x * .004;
     aim.pitch = clamp(aim.pitch - T.look.y * .004, -1.1, .75); T.look.x = T.look.y = 0;
     this.shown = { pitch: at.fwd, roll: at.right, yaw: ped };
@@ -29,7 +29,7 @@ export class Input {
   // Advanced on a phone: tilt asks for an attitude and a stabiliser holds it, as a raw rate stick is unflyable by tilting.
   touchAdvanced(dt, h) {
     const T = this.touch, at = T.attitude(), ff = this.forwardFlight(h);
-    this.coll = clamp(this.coll + T.throttle() * .32 * dt, 0, 1);
+    this.coll = T.lever(this.coll);
     this.ped = damp(this.ped, T.pedals() * (1 - ff), 6, dt);
     const vf = -(h.vel.x * Math.sin(h.yaw) + h.vel.z * Math.cos(h.yaw)), vs = h.vel.x * Math.cos(h.yaw) - h.vel.z * Math.sin(h.yaw);
     let pitch = -at.fwd * .34, bank = at.right * .62;
@@ -45,7 +45,7 @@ export class Input {
   planeBeginner(aim, dt, h) {
     const T = this.touch, g = this.pad(); let go, slow, boost;
     if (T) {
-      const at = T.attitude(), th = T.throttle(); go = th >= 0; slow = th < -.3; boost = th > .7;
+      T.setThrottleMode('stay'); const at = T.attitude(), th = T.throttle(); go = th >= 0; slow = th < -.3; boost = th > .7;
       if (h.onGround) aim.yaw -= T.pedals() * .9 * dt; else aim.yaw = h.yaw - at.right * .95;
       aim.pitch = damp(aim.pitch, -at.fwd * .62, 5, dt); T.look.x = T.look.y = 0; this.ff = h.onGround ? 0 : 1;
       if (h.onGround && !h.speed) go = th > .2; else if (h.onGround) go = th > .2 || (this.rolling && th > -.3);

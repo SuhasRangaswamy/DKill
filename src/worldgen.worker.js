@@ -1,4 +1,6 @@
-// Builds the world's heightmap off the main thread: noise mountains -> hydraulic erosion -> detail -> air bases.
+import { planRoads } from './roadplan.js';
+
+// Builds the world's heightmap off the main thread: noise mountains -> hydraulic erosion -> detail -> air bases -> roads.
 // Everything is periodic, so the 16 km world tiles seamlessly and the player can fly forever.
 const WORLD = 16384, N = 1024, N2 = 2048, WATER = 40;
 
@@ -90,8 +92,8 @@ function thermal(h, talus, iters) {
 
 const say = (t, p) => postMessage({ progress: t, p });
 
-// The finished world is kept in IndexedDB. Raise VERSION whenever this file changes the terrain.
-const VERSION = 'world-2';
+// The finished world is kept in IndexedDB. Raise VERSION whenever this file or roadplan.js changes the terrain.
+const VERSION = 'world-3';
 const idb = (mode, fn) => new Promise(ok => {
   try {
     const o = indexedDB.open('dkill', 1); o.onupgradeneeded = () => o.result.createObjectStore('w'); o.onerror = () => ok(null);
@@ -185,7 +187,10 @@ onmessage = async () => {
     }
   }
 
-  say('Planting forests', .82);
+  say('Building roads', .79);
+  const net = planRoads(H, pads.map(p => ({ x: p.i * c2, z: p.j * c2, y: p.y, rot: p.rot })), RUN);
+
+  say('Planting forests', .84);
   const A = new Uint8Array(N2 * N2 * 4);      // normal x, normal z, forest density, hollow (0) .. ridge (255)
   for (let j = 0; j < N2; j++) for (let i = 0; i < N2; i++) {
     const o = j * N2 + i, z = H[o];
@@ -195,10 +200,11 @@ onmessage = async () => {
     const u = i / N2, v = j / N2, cl = fbm(u, v, 22, 4, 200);
     let f = smooth(-.22, .12, cl) * smooth(WATER + 3, WATER + 12, z) * (1 - smooth(620, 900, z + cl * 260)) * smooth(.70, .82, l);
     for (const p of pads) if (f) f *= smooth(8, 80, apart(p, i, j, 92, 330, 62));
+    if (f) f *= smooth(11, 26, net.dist[o]);
     A[o * 4] = Math.round(nx * 127 + 128); A[o * 4 + 1] = Math.round(nz * 127 + 128);
     A[o * 4 + 2] = Math.round(f * 255); A[o * 4 + 3] = Math.max(0, Math.min(255, 128 + curv * 6));
   }
-  const out = { height: H, attr: A, pads: pads.map(p => ({ x: p.i * c2, z: p.j * c2, y: p.y, rot: p.rot })), sites: pads.map(p => [p.dig, p.wall, p.y]) };
+  const out = { height: H, attr: A, pads: pads.map(p => ({ x: p.i * c2, z: p.j * c2, y: p.y, rot: p.rot })), roads: net.roads, bridges: net.bridges, tunnels: net.tunnels, sites: pads.map(p => [p.dig, p.wall, p.y]) };
   await idb('readwrite', s => { s.clear(); return s.put(out, VERSION); });
   postMessage(out, [H.buffer, A.buffer]);
 };

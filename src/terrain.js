@@ -1,13 +1,14 @@
 // The ground: a quadtree of grid patches whose detail follows the camera, displaced on the GPU by the heightmap.
 import * as THREE from 'three';
 import { WORLD, WATER, U, patch, pass, draw, clamp } from './shared.js';
+import { BORE } from './roadplan.js';
 
 
 const N = 2048, CELL = WORLD / N, M = N - 1, LEAF = 128, GRID = 32, LEVELS = 8, R = 4.8, MAXP = 1400;
 
 export class Terrain {
   constructor(renderer, scene, data, ground) {
-    this.h = data.height; this.attr = data.attr; this.pads = data.pads;
+    this.h = data.height; this.attr = data.attr; this.pads = data.pads; this.tunnels = data.tunnels || []; this.roads = null;
     const tex = (a, fmt, type) => {
       const t = new THREE.DataTexture(a, N, N, fmt, type);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
@@ -40,7 +41,8 @@ export class Terrain {
     const i0 = i & M, i1 = (i + 1) & M, j0 = (j & M) * N, j1 = ((j + 1) & M) * N;
     return (h[j0 + i0] * (1 - a) + h[j0 + i1] * a) * (1 - b) + (h[j1 + i0] * (1 - a) + h[j1 + i1] * a) * b;
   }
-  surface(x, z) { return Math.max(WATER, this.height(x, z)); }
+  // With a height y the answer knows about tunnels: something inside one stands on the road, not on the mountain.
+  surface(x, z, y) { if (y !== undefined && this.roads) { const q = this.roads.bore(x, z, y); if (q) return q.y; } return Math.max(WATER, this.height(x, z)); }
   attrAt(x, z, k) { return this.attr[((Math.round(z / CELL) & M) * N + (Math.round(x / CELL) & M)) * 4 + k]; }
   normal(x, z, out) {
     return out.set(this.height(x - 6, z) - this.height(x + 6, z), 12, this.height(x, z - 6) - this.height(x, z + 6)).normalize();
@@ -49,10 +51,10 @@ export class Terrain {
   raycast(o, d, max) {
     let t = 0, prev = 0;
     while (t < max) {
-      const y = o.y + d.y * t, g = this.surface(o.x + d.x * t, o.z + d.z * t);
+      const y = o.y + d.y * t, g = this.surface(o.x + d.x * t, o.z + d.z * t, y);
       if (y < g) {
         let a = prev, b = t;
-        for (let i = 0; i < 8; i++) { const m = (a + b) / 2; if (o.y + d.y * m < this.surface(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; }
+        for (let i = 0; i < 8; i++) { const m = (a + b) / 2; const q = o.y + d.y * m; if (q < this.surface(o.x + d.x * m, o.z + d.z * m, q)) b = m; else a = m; }
         return b;
       }
       prev = t; t += clamp((y - g) * .4, 4, 120);
@@ -73,8 +75,11 @@ export class Terrain {
     g.setAttribute('iPatch', this.inst);
     this.geo = g;
     const cam = this.camInfo = { value: new THREE.Vector3() };
+    // the heightmap cannot have holes, so the ground inside a tunnel's bore is simply not drawn
+    const tun = this.tunnels, TN = tun.length, cut = TN ? /* glsl */`for (int i = 0; i < ${TN}; i++) { vec2 d = vWP.xz - uTunA[i].xy; d -= ${WORLD}.*floor(d/${WORLD}. + .5); float v = abs(dot(d, vec2(-uTunA[i].w, uTunA[i].z))); if (v > ${(BORE.half + 3).toFixed(1)}) continue;
+          float s = dot(d, uTunA[i].zw), h = vWP.y - uTunB[i].x - uTunB[i].y*s; if (h < ${BORE.wall.toFixed(1)} + ${(BORE.top - BORE.wall + 3).toFixed(1)}*sqrt(max(0., 1. - v*v/${((BORE.half + 3) ** 2).toFixed(1)})) && s > -60. && s < uTunB[i].z + 60. && h > (s > -.5 && s < uTunB[i].z + .5 ? -1. : 2.)) discard; }` : '';
     const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), 'terrain', s => {
-      s.uniforms.uCol = { value: ground.colour }; s.uniforms.uSurf = { value: ground.surface }; s.uniforms.uCamInfo = cam;
+      s.uniforms.uCol = { value: ground.colour }; s.uniforms.uSurf = { value: ground.surface }; s.uniforms.uCamInfo = cam; s.uniforms.uTunA = { value: tun.map(t => new THREE.Vector4(t.x, t.z, t.ux, t.uz)) }; s.uniforms.uTunB = { value: tun.map(t => new THREE.Vector3(t.y, t.g, t.L)) };
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
         attribute vec4 iPatch; uniform sampler2D uHeight; uniform vec3 uCamInfo; varying vec3 vWP;
         vec3 ground(){
@@ -88,7 +93,7 @@ export class Terrain {
         .replace('#include <begin_vertex>', 'vec3 transformed = ground(); vWP = transformed;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         precision highp sampler2DArray;
-        varying vec3 vWP; uniform sampler2D uAttr; uniform sampler2DArray uCol, uSurf;
+        varying vec3 vWP; uniform sampler2D uAttr; uniform sampler2DArray uCol, uSurf;${TN ? ` uniform vec4 uTunA[${TN}]; uniform vec3 uTunB[${TN}];` : ''}
         vec3 gN; float gRough;
         struct Smp { vec4 c; vec4 s; };
         Smp tapT(vec2 uv, vec2 dx, vec2 dy, float l){ return Smp(textureGrad(uCol, vec3(uv,l), dx, dy), textureGrad(uSurf, vec3(uv,l), dx, dy)); }
@@ -135,7 +140,7 @@ export class Terrain {
           float wet = 1.-smoothstep(${WATER}.-.2, ${WATER}.+1.6, vWP.y); alb *= mix(1., .45, wet); gRough = mix(gRough, .3, wet*.7);
           gN = normalize(N + dn*mix(1., .45, far));
         }`)
-        .replace('#include <map_fragment>', 'vec3 galb; groundMaterial(galb); diffuseColor.rgb = galb;')
+        .replace('#include <map_fragment>', cut + ' vec3 galb; groundMaterial(galb); diffuseColor.rgb = galb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);');
     });

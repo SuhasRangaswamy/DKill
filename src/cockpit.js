@@ -142,7 +142,7 @@ export class Cockpit {
     M.quaternion.copy(h.q); M.position.copy(EYE[h.type]).applyQuaternion(h.q).negate();
     const c = this.camera; c.position.set(0, 0, 0); c.quaternion.copy(mainCamera.quaternion); if (c.aspect !== mainCamera.aspect || c.fov !== mainCamera.fov) { c.aspect = mainCamera.aspect; c.fov = mainCamera.fov; c.updateProjectionMatrix(); }
     this.scene.environment = game.scene.environment;
-    this.sun.color.copy(game.sun.color); this.sun.intensity = U.uSunE.value * .42; this.sun.position.copy(U.uSunDir.value).multiplyScalar(6); this.sun.target.position.set(0, 0, 0);
+    this.sun.color.copy(game.sun.color); const dim = 1 - (game.indoor || 0); this.sun.intensity = U.uSunE.value * .42 * dim; this.scene.environmentIntensity = .14 + .61 * dim; this.hemi.intensity = .5 + .6 * dim; this.hemi.color.setRGB(1 - .5 * dim, .72 - .06 * dim, .42 + .58 * dim); this.sun.position.copy(U.uSunDir.value).multiplyScalar(6); this.sun.target.position.set(0, 0, 0);
     const { n, base, screens, disc } = M.userData, ctl = game.input.shown, p51 = h.fixed;
     // model axes: x forward, y up, z right
     for (const k of ['stick', 'stick2']) if (n[k]) { n[k].rotation.set(ctl.roll * .2, 0, -ctl.pitch * .2); }

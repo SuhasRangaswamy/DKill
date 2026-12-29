@@ -60,8 +60,9 @@ export class Plane {
       return { n: null, pitch: this.ctl.pitch, roll: this.ctl.roll, yaw: rudder };
     }
     if (this.onGround || this.agl < 25 && !cmd.slow) pitchT = Math.max(pitchT, .11);
+    const tn = this.onGround || ap && ap.togo < 2500 ? null : cmd.tunnel;
     // look along the flight path and pull up early
-    if (!ap || ap.togo > 800) {
+    if (!tn) if (!ap || ap.togo > 800) {
       // Samples along the curve being flown. "zoom" is the height that speed can still be traded for.
       let steep = -9, turn = 0; const rate = -G * Math.tan(clamp(bank, -1.25, 1.25)) / Math.max(V, 40), zoom = Math.max(0, V * V - 3900) / 26;
       const over = (a, t) => { const d = V * t, k = this.yaw + a + clamp(a ? 0 : rate * t * .5, -1.2, 1.2); return cmd.floor(this.pos.x - Math.sin(k) * d, this.pos.z - Math.cos(k) * d) - this.pos.y; };
@@ -77,6 +78,7 @@ export class Plane {
       yawT = ap.yaw + clamp(ap.side * (ap.togo > 900 ? .0022 : .006), -.5, .5); const want = ap.togo > -60 && this.agl > 9 ? -.062 + clamp((ap.path - ap.y) * .004, -.09, .10) : -Math.max(.5, this.agl * .16) / Math.max(V, 30);
       pitchT = want + (pitch - path); if (ap.togo > 800) pitchT = Math.max(pitchT, Math.min(.5, this.hill + .03 + pitch - path)); speed = ap.togo > 1500 ? 66 : 53; if (this.agl < 6) speed = 0;
     }
+    if (tn) { yawT = tn.yaw + clamp(Math.atan2(tn.side, tn.d > 0 ? clamp(tn.d * .5, 90, 400) : 90), -.45, .45); pitchT = Math.atan(tn.g) + clamp(Math.atan2(tn.y - this.pos.y, Math.max(110, tn.d)), -.3, .3) + (pitch - path); speed = clamp(speed, 75, 110); this.gearDown = false; this.flap = 0; }      // fly down the middle of the tunnel
     this.airbrake = cmd.slow && V > speed + 4 ? 1 : 0;                                              // propeller in fine pitch
     pitchT = Math.min(pitchT, lerp(.02, 1, smoothstep(46, 95, V)));                                // never climb into a stall
     const dy = wrap(yawT - this.yaw), dp = pitchT - pitch, low = this.onGround ? .1 : clamp(this.agl / 50, .3, 1);

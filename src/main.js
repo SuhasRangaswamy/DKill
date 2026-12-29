@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, WATER, WORLD, clamp, lerp, damp, smoothstep } from './shared.js';
 import { makeCloudNoise, makeGroundMaterials } from './textures.js';
 import { Terrain } from './terrain.js';
+import { Roads } from './roads.js';
+import { BORE } from './roadplan.js';
 import { Forest } from './trees.js';
 import { Atmosphere } from './atmosphere.js';
 import { Particles, SMOKE, FIRE, SPARK, DUST, FLASH } from './particles.js';
@@ -38,7 +40,7 @@ class Game {
     status('Weathering rock and snow', .86); await breathe();
     U.uNoise3D.value = makeCloudNoise(r); r.getContext().finish(); this.marks.noise = Math.round(performance.now()); const Q = QUAL[this.quality], ground = makeGroundMaterials(r, Q.tex); r.getContext().finish(); this.marks.ground = Math.round(performance.now());
     const s = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 1, 45000);
-    this.terrain = new Terrain(r, s, data, ground); this.bases = new Bases(s, data.pads);
+    this.terrain = new Terrain(r, s, data, ground); this.bases = new Bases(s, data.pads); this.roads = new Roads(s, data, this.terrain);
     status('Planting forests', .92); await breathe(); this.forest = new Forest(r, s, this.terrain);
     status('Filling the sky', .95); await breathe(); this.atmo = new Atmosphere(r); this.fx = new Particles();
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.camera.near = 10; sun.shadow.camera.far = 1200; sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; s.add(sun, sun.target);
@@ -51,7 +53,7 @@ class Game {
   makeMap() {                                 // shaded relief for the minimap
     const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), T = this.terrain;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * 2 * 2048 + i * 2, h = T.h[o], at = o * 4, l = clamp(.72 + (T.attr[at] - 128) / 128 * -.55 + (T.attr[at + 1] - 128) / 128 * -.4, .25, 1.25), f = T.attr[at + 2] / 255, k = (j * n + i) * 4, sn = smoothstep(820, 1050, h); let q = h < WATER ? [22, 66, 84] : [lerp(lerp(96, 48, f), 235, sn) * l, lerp(lerp(104, 76, f), 240, sn) * l, lerp(lerp(72, 44, f), 246, sn) * l]; im.data.set([q[0], q[1], q[2], 255], k); }
-    g.putImageData(im, 0, 0); this.mapImg = c;
+    g.putImageData(im, 0, 0); this.roads.draw(g, n / 16384); this.mapImg = c;
   }
   // Interiors are fetched when an aircraft is first chosen, so the start-up is not held up by all three.
   loadCabin(type) {
@@ -64,19 +66,20 @@ class Game {
   // Phones have small, dense screens, so they may use more of their pixels.
   resize() { const q = QUAL[this.quality], d = q.px * Math.min(devicePixelRatio || 1, isTouch ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); }
 
-  ground = (x, z) => Math.max(this.terrain.surface(x, z), this.bases.deck(x, z));
+  // Solid ground below a point. In a tunnel or under a bridge the answer depends on the height, by default the aircraft's.
+  ground = (x, z, y = this.heli.pos.y) => { const q = this.roads.bore(x, z, y, 40); return q ? q.y + .06 : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.roads.deck(x, z, y)); };
   // What beginner mode must stay above when moving: ground, tree tops, base buildings.
-  floor = (x, z) => { const g = this.ground(x, z), b = this.bases.nearest({ x, z }); return g + (b.dist < 70 ? 24 : Math.max(this.terrain.attrAt(x, z, 2), this.terrain.attrAt(x + 9, z, 2), this.terrain.attrAt(x - 9, z, 2), this.terrain.attrAt(x, z + 9, 2), this.terrain.attrAt(x, z - 9, 2)) > 20 ? 25 : 9); };
+  floor = (x, z) => { const p = this.heli.pos, g = Math.max(this.roads.bore(p.x, p.z, p.y) ? this.ground(x, z) : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z)), this.roads.roof(x, z, p.y)), b = this.bases.nearest({ x, z }); return g + (b.dist < 70 ? 24 : Math.max(this.terrain.attrAt(x, z, 2), this.terrain.attrAt(x + 9, z, 2), this.terrain.attrAt(x - 9, z, 2), this.terrain.attrAt(x, z + 9, 2), this.terrain.attrAt(x, z - 9, 2)) > 20 ? 25 : 9); };
   threat() { return 1 + Math.min(this.level, 12) * .08; }
   respawn(first) {
     const h = this.heli, p = first ? this.bases.pads[0] : this.bases.nearest(h.pos).pad; h.t = TYPES[this.type]; const running = this.mode === 'beginner';
     const yaw = h.fixed ? p.yaw : p.rot - .6; if (h.fixed) this.bases.world(p, -RUNWAY.half + 45, RUNWAY.z, _a).y -= .2; else _a.set(p.x, p.y + .3, p.z);
-    h.reset(_a, yaw, running); h.hold = null; h.safe = true; this.safeT = 6; h.group.visible = true; this.aim.yaw = this.camYaw = yaw; this.aim.pitch = h.fixed ? .12 : -.08; this.service = 0; this.input.coll = 0; this.input.trim.x = this.input.trim.y = 0; this.lock = null; this.lockT = 0; this.camSnap = true; this.boomT = 0;
+    h.reset(_a, yaw, running); h.hold = null; h.safe = true; this.safeT = 6; h.group.visible = true; this.aim.yaw = this.camYaw = yaw; this.aim.pitch = h.fixed ? .12 : -.08; this.service = 0; this.input.coll = 0; this.input.touch?.centreSliders(); this.input.trim.x = this.input.trim.y = 0; this.lock = null; this.lockT = 0; this.camSnap = true; this.boomT = 0;
   }
   start() {
     for (const d of this.drones) this.scene.remove(d.mesh); for (const m of this.missiles) this.scene.remove(m.mesh); this.drones = []; this.sites = []; this.missiles = []; this.bullets = []; this.bolts = []; this.score = this.kills = 0; this.level = 1; this.lives = 3; this.respawn(true);
     for (let i = 0; i < 3; i++) this.newSite(i === 0); this.school = this.mode === 'advanced' ? new School(this.heli.fixed) : null; this.play();
-    const tc = this.input.touch, fx = this.heli.fixed; if (fx && this.mode === 'beginner') this.hud.say(tc ? 'Push the left stick up to take off.' : 'Hold W to take off. Then point the mouse where you want to go.', '#ffc24b', 7); else this.hud.say(this.mode === 'advanced' ? (tc ? 'Cold start. Follow flight school.' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Push the left stick up to lift off.' : 'Hold SPACE to lift off. Hunt the red contacts.'), '#ffc24b', 6);
+    const tc = this.input.touch, fx = this.heli.fixed; if (fx && this.mode === 'beginner') this.hud.say(tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Then point the mouse where you want to go.', '#ffc24b', 7); else this.hud.say(this.mode === 'advanced' ? (tc ? 'Cold start. Follow flight school.' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Slide the throttle up to lift off.' : 'Hold SPACE to lift off. Hunt the red contacts.'), '#ffc24b', 6);
   }
   play() { this.state = 'play'; this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('menu').hidden = $('pause').hidden = $('over').hidden = true; this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
   pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); $('pause').hidden = false; }
@@ -150,20 +153,20 @@ class Game {
       b.t += dt; b.v.y -= 9.8 * dt; const L = step.copy(b.v).multiplyScalar(dt).length(), dir = _a.copy(step).divideScalar(L); let hit = null, hd = L;
       for (const d of this.drones) { const to = _b.subVectors(d.pos, b.p), a = clamp(to.dot(dir), 0, L), q = to.addScaledVector(dir, -a).length(); if (q < d.k.r * (this.mode === 'beginner' ? 1.35 : 1.05) && a < hd) { hd = a; hit = d; } }
       if (hit) { hit.hp -= h.t.dmg; hit.alert = true; if (hit.site) hit.site.drones.forEach(o => { o.alert = true; }); this.hitFlash = .1; const p = _b.copy(b.p).addScaledVector(dir, hd); for (let i = 0; i < 6; i++) fx.emit(SPARK, p.x, p.y, p.z, hit.vel.x + rr(20), hit.vel.y + rr(20), hit.vel.z + rr(20), .4, .09, .05, 1, .7, .3, 1); if (hit.hp <= 0) this.killDrone(hit, true); return false; }
-      b.p.add(step); const g = this.terrain.surface(b.p.x, b.p.z);
+      b.p.add(step); const g = this.terrain.surface(b.p.x, b.p.z, b.p.y);
       if (b.p.y < g) { const wet = g <= WATER + .01, c = wet ? .55 : g > 950 ? .75 : .2; for (let i = 0; i < 4; i++) fx.emit(DUST, b.p.x, g + .3, b.p.z, rr(2), 4 + Math.random() * 7, rr(2), .9, .4, 2.4, c, c, c * .92, .6); return false; }
       if (b.n % 2 === 0) str.push({ a: b.p.clone().addScaledVector(dir, -16), b: b.p, w: .07, c: [16, 7, 1.6] }); return b.t < 2.2;
     });
-    this.bolts = this.bolts.filter(b => { b.t += dt; b.p.addScaledVector(b.v, dt); str.push({ a: b.p.clone().addScaledVector(b.v, -.028), b: b.p, w: .16, c: [18, 1.6, .9] }); if (!h.dead && b.p.distanceTo(h.pos) < 3.1) { this.hurt(b.dmg, b.p); return false; } return b.t < 5 && b.p.y > this.terrain.surface(b.p.x, b.p.z); });
+    this.bolts = this.bolts.filter(b => { b.t += dt; b.p.addScaledVector(b.v, dt); str.push({ a: b.p.clone().addScaledVector(b.v, -.028), b: b.p, w: .16, c: [18, 1.6, .9] }); if (!h.dead && b.p.distanceTo(h.pos) < 3.1) { this.hurt(b.dmg, b.p); return false; } return b.t < 5 && b.p.y > this.terrain.surface(b.p.x, b.p.z, b.p.y); });
     this.missiles = this.missiles.filter(m => {
       m.t += dt; if (!this.drones.includes(m.d)) m.d = null; const s0 = m.v.length(), s = Math.min(270, s0 + 190 * dt), dir = m.v.clone().divideScalar(s0);
       if (m.d && m.t > .15) { const w = _b.copy(m.d.vel).multiplyScalar(m.d.pos.distanceTo(m.p) / Math.max(s, 60)).add(m.d.pos).sub(m.p).normalize(), an = Math.acos(clamp(w.dot(dir), -1, 1)); if (an > 1e-3) dir.lerp(w, Math.min(1, 3.2 * dt / an)).normalize(); }
       m.v.copy(dir).multiplyScalar(s); const n = Math.ceil(s * dt / 1.5); for (let i = 0; i < n; i++) { const k = i / n; fx.emit(SMOKE, m.p.x + m.v.x * dt * k, m.p.y + m.v.y * dt * k, m.p.z + m.v.z * dt * k, rr(1), rr(1), rr(1), 1.6 + Math.random(), .25, 2.1, .62, .62, .64, .5); } m.p.addScaledVector(m.v, dt); fx.emit(FLASH, m.p.x - dir.x * 1.4, m.p.y - dir.y * 1.4, m.p.z - dir.z * 1.4, m.v.x, m.v.y, m.v.z, .05, .8, 1.3, 1, .6, .25, 1);
-      m.mesh.position.copy(m.p); m.mesh.lookAt(_a.copy(m.p).add(dir)); let boom = m.t > 9 || m.p.y < this.terrain.surface(m.p.x, m.p.z);
+      m.mesh.position.copy(m.p); m.mesh.lookAt(_a.copy(m.p).add(dir)); let boom = m.t > 9 || m.p.y < this.terrain.surface(m.p.x, m.p.z, m.p.y);
       if (m.d && m.d.pos.distanceTo(m.p) < m.d.k.r + s * dt) { const d = m.d; d.hp -= 160; this.hitFlash = .3; if (d.hp <= 0) this.killDrone(d, true); boom = true; }
       if (boom) { fx.explosion(m.p, .9); this.snd.boom(m.p.distanceTo(h.pos)); this.scene.remove(m.mesh); } return !boom;
     });
-    this.wrecks = this.wrecks.filter(w => { w.t += dt; w.v.y -= 9.8 * dt; w.p.addScaledVector(w.v, dt); if (Math.random() < dt * 50) { fx.emit(FIRE, w.p.x, w.p.y, w.p.z, 0, 0, 0, .35, .5, .9, 1, 1, 1, .8); fx.emit(SMOKE, w.p.x, w.p.y, w.p.z, rr(1), rr(1), rr(1), 2, .4, 2.6, .07, .07, .07, .6); } return w.t < 4 && w.p.y > this.terrain.surface(w.p.x, w.p.z); });
+    this.wrecks = this.wrecks.filter(w => { w.t += dt; w.v.y -= 9.8 * dt; w.p.addScaledVector(w.v, dt); if (Math.random() < dt * 50) { fx.emit(FIRE, w.p.x, w.p.y, w.p.z, 0, 0, 0, .35, .5, .9, 1, 1, 1, .8); fx.emit(SMOKE, w.p.x, w.p.y, w.p.z, rr(1), rr(1), rr(1), 2, .4, 2.6, .07, .07, .07, .6); } return w.t < 4 && w.p.y > this.terrain.surface(w.p.x, w.p.z, w.p.y); });
     fx.streaks(str);
   }
 
@@ -187,13 +190,14 @@ class Game {
     const T = this.input.touch; if (!T) return; const play = this.state === 'play'; $('touch').hidden = !play; document.body.classList.toggle('playing', play);
     if (!play) return;
     $('stickR').hidden = T.tilting; $('centre').hidden = !T.tilting; $('engine').hidden = this.mode !== 'advanced'; $('bmsl').hidden = !!this.heli.fixed;
-    $('stickL').classList.toggle('nopedal', this.input.ff > .5);
-    if (T.useTilt && !T.sensorSeen && T.asked && performance.now() - T.asked > 2500 && !this.warnedTilt) { this.warnedTilt = true; this.hud.say('NO MOTION SENSOR: USE THE RIGHT STICK', '#ffc24b', 5); }
+    $('yaw').classList.toggle('off', this.input.ff > .5); T.paint();
+    const [hi, lo] = this.mode === 'advanced' ? ['MAX', 'IDLE'] : this.heli.fixed ? ['FAST', 'SLOW'] : ['UP', 'DOWN']; $('thr').dataset.hi = hi; $('thr').dataset.lo = lo;
+    if (T.useTilt && !T.sensorSeen && T.asked && performance.now() - T.asked > 2500 && !this.warnedTilt) { this.warnedTilt = true; this.hud.say('NO MOTION SENSOR: USE THE ON-SCREEN STICK', '#ffc24b', 5); }
   }
   planeStep(dt) {
     const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null;
     if (!active && h.onGround) { h.animate(dt); if (h.engine) h.rpm = damp(h.rpm, .38, 1, dt); return; }
-    if (this.mode === 'beginner' || !active) { cmd = active ? I.planeBeginner(this.aim, dt, h) : { yaw: h.yaw, pitch: .05, speed: 110 }; cmd.floor = this.floor; cmd.bases = this.bases; }
+    if (this.mode === 'beginner' || !active) { cmd = active ? I.planeBeginner(this.aim, dt, h) : { yaw: h.yaw, pitch: .05, speed: 110 }; cmd.floor = this.floor; cmd.bases = this.bases; if (active) cmd.tunnel = this.tunnelGuide(dt); }
     else { ctl = I.planeAdvanced(dt, h); if (I.hit('KeyI')) this.toggleEngine(); }
     const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))); h.impact = 0; h.shake = damp(h.shake, 0, 3, dt); for (let i = 0; i < n; i++) { h.step(dt / n, ctl, this.ground, cmd); if (h.impact > 9 || h.strike) break; } if (!cmd) h.assist = h.gearDown && !h.onGround ? h.approach(this.bases) : null;
     h.animate(dt); if (!active) return; if (cmd) I.shown = h.ctl;
@@ -201,7 +205,7 @@ class Game {
     if (h.impact > 4.2) { h.safe = false; this.hurt((h.impact - 4.2) * 11, null, 'Crashed'); this.hud.say('HARD LANDING', '#ffc24b', 2); if (h.dead) return; }
     if (h.pos.y - 1.4 < WATER && this.terrain.height(h.pos.x, h.pos.z) < WATER - .3) { this.crash('Lost in the water'); return; }
     if (h.agl < 26 && h.speed > 14) for (const x of [0, -4.4, 4.4]) { _b.set(x, 0, 0).applyQuaternion(h.q).add(h.pos); if (this.forest.hit(_b.x, _b.y, _b.z, 1.3)) { if (this.mode === 'advanced') { this.crash('Flew into the trees'); return; } h.safe = false; this.hurt(dt * 150, h.pos, 'Flew into the trees'); if (h.dead) return; } }
-    if (this.bases.hit(h.pos, 3)) { this.crash('Hit a building'); return; }
+    if (this.bases.hit(h.pos, 3)) { this.crash('Hit a building'); return; } if (this.structures(dt)) return;
     if (h.safe && !h.onGround && (this.safeT -= dt) <= 0) h.safe = false;
     // service: stop anywhere on the runway or by the helipad
     const b = this.bases.nearest(h.pos).pad, home = h.onGround && h.speed < 1.5 && (this.bases.onRunway(b, h.pos.x, h.pos.z, 25) || Math.hypot(h.pos.x - b.x, h.pos.z - b.z) < 90);
@@ -213,23 +217,39 @@ class Game {
     if (h.hp < h.t.hp * .4 && Math.random() < dt * 60) this.fx.emit(SMOKE, h.pos.x + h.fwd.x * 2, h.pos.y + h.fwd.y * 2, h.pos.z + h.fwd.z * 2, h.vel.x * .3, 1, h.vel.z * .3, 2.6, .5, 3.4, .06, .06, .06, .6);
     if (this.school) this.school.update(dt, this);
   }
+  // Beginner mode: the way through a tunnel the player is aiming at.
+  tunnelGuide(dt) {
+    const h = this.heli; if (h.onGround && h.speed < 3) return this.tun = null;
+    const t = this.roads.guide(h.pos, this.aim.yaw, h.fixed ? 900 : 420, h.fixed ? .16 : .3); if (t && !this.tun) this.hud.say('TUNNEL AHEAD: HOLDING THE CENTRE LINE', '#8dffb0', 3); return this.tun = t;
+  }
+  // Tunnel walls, bridge decks, piers and towers, tested at the tips of the aircraft.
+  structures(dt) {
+    const h = this.heli; for (const [x, y, z] of h.fixed ? [[0, 0, -3.4], [-5.6, 0, -.3], [5.6, 0, -.3], [0, 1.6, 5.8], [0, 0, 0]] : [[0, 0, -6], [-7, 2.2, 0], [7, 2.2, 0], [0, 2.2, -7], [0, 1.8, 8.5], [0, 2.6, 0]]) {
+      const q = this.roads.hit(_b.set(x, y, z).applyQuaternion(h.q).add(h.pos)); if (!q) continue;
+      if (q.kind === 'bridge') { if (h.onGround && y < 1) continue; this.crash('Hit a bridge'); return true; }
+      if (this.mode === 'advanced' || Math.abs(q.v) > 34 || q.s < 6 || q.s > q.t.L - 6) { this.crash('Hit the tunnel wall'); return true; }
+      const c = Math.sign(q.v) * (Math.abs(q.v) > 12 ? 1 : .2), vx = h.vel.x * -q.t.uz + h.vel.z * q.t.ux, k = vx * c > 0 ? -vx * 1.4 : 0;      // beginner: scrape along and get pushed back
+      h.vel.x += -q.t.uz * (k - c * 9 * dt); h.vel.z += q.t.ux * (k - c * 9 * dt); if (_b.y > q.y + BORE.wall && h.vel.y > 0) h.vel.y *= -.4; h.safe = false; this.hurt(dt * 45, _b, 'Hit the tunnel wall'); this.fx.emit(SPARK, _b.x, _b.y, _b.z, h.vel.x * .6 + rr(9), rr(9), h.vel.z * .6 + rr(9), .4, .1, .05, 1, .7, .3, 1); return h.dead;
+    }
+    return false;
+  }
   heliStep(dt) {
     const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null;
     if (h.dead) { if (this.state === 'play' && (this.boomT -= dt) <= 0) { if (this.lives <= 0) this.gameOver(); else this.respawn(); } return; }
     if (h.fixed) { this.planeStep(dt); return; }
-    if (this.mode === 'beginner' || !active) cmd = active ? { ...I.beginner(this.aim, dt, 1, h), floor: this.floor } : { fwd: 0, side: 0, climb: h.onGround ? -1 : 0, yaw: h.yaw, floor: this.floor }; else { ctl = I.advanced(dt, 1, h); if (I.hit('KeyI')) this.toggleEngine(); }
+    if (this.mode === 'beginner' || !active) cmd = active ? { ...I.beginner(this.aim, dt, 1, h), floor: this.floor, tunnel: this.tunnelGuide(dt) } : { fwd: 0, side: 0, climb: h.onGround ? -1 : 0, yaw: h.yaw, floor: this.floor }; else { ctl = I.advanced(dt, 1, h); if (I.hit('KeyI')) this.toggleEngine(); }
     if (this.state === 'menu' && !h.engine) { h.animate(dt); return; }
     const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))), sd = dt / n; h.impact = 0; h.shake = damp(h.shake, 0, 3, dt); for (let i = 0; i < n; i++) h.step(sd, ctl, this.ground, cmd); h.animate(dt); if (!active) return;
     // consequences
     if (h.impact > 9 || h.strike) { this.crash(h.strike ? 'Rotor strike' : 'Crashed'); return; } if (h.impact > 3.6) { h.safe = false; this.hurt((h.impact - 3.6) * 11, null, 'Crashed'); this.hud.say('HARD LANDING', '#ffc24b', 2); if (h.dead) return; }
     if (h.pos.y - 2.2 < WATER && this.terrain.height(h.pos.x, h.pos.z) < WATER - .3 && this.bases.deck(h.pos.x, h.pos.z) < 0) { this.crash('Lost in the water'); return; }
     if (h.agl < 22) { const sp = h.vel.length(), cab = this.forest.hit(h.pos.x, h.pos.y, h.pos.z, 1.6), rot = !cab && this.forest.hit(h.pos.x + h.up.x * 2.4, h.pos.y + 2.4, h.pos.z + h.up.z * 2.4, 5.2); if (cab && sp > 14 && this.mode === 'advanced') { this.crash('Flew into the trees'); return; } if (cab || rot) { h.safe = false; this.hurt(dt * (cab ? 45 : 26), h.pos, 'Came down in the trees'); if (Math.random() < .5) this.fx.emit(DUST, h.pos.x + rr(4), h.pos.y + 1, h.pos.z + rr(4), rr(9), rr(5), rr(9), 1.4, .3, .8, .04, .09, .03, .9); if (h.dead) return; } }
-    if (this.bases.hit(h.pos, 2.5)) { this.crash('Hit a building'); return; }
+    if (this.bases.hit(h.pos, 2.5)) { this.crash('Hit a building'); return; } if (this.structures(dt)) return;
     if (h.safe && (this.safeT -= dt) <= 0) h.safe = false;
     // helipad service
     const near = this.bases.nearest(h.pos); if (h.onGround && near.dist < 14 && h.speed < 1 && (h.hp < h.t.hp || h.ammo < h.t.gun || h.msl < h.t.msl)) { h.hp = Math.min(h.t.hp, h.hp + 16 * dt); h.ammo = Math.min(h.t.gun, h.ammo + Math.ceil(h.t.gun * .2 * dt)); this.rearm = (this.rearm || 0) + dt; if (this.rearm > .7 && h.msl < h.t.msl) { h.msl++; this.rearm = 0; this.snd.beep(620, .06); } this.hud.say('REPAIRING AND REARMING', '#8dffb0', .6); }
     // rotor wash
-    if (h.agl < 22 && h.rpm > .5) { const g = this.ground(h.pos.x, h.pos.z), wet = g <= WATER + .01, deck = near.dist < 16, c = wet ? [.6, .66, .7] : g > 900 ? [.85, .88, .94] : [.34, .30, .22], k = (1 - h.agl / 22) * h.load * h.rpm * (deck ? .25 : 1); let q = 60 * dt * k; while (q > Math.random()) { q--; const a = Math.random() * 6.283, R = 4 + Math.random() * 5, s = 9 + Math.random() * 13, x = h.pos.x + Math.cos(a) * R, z = h.pos.z + Math.sin(a) * R; this.fx.emit(DUST, x, this.ground(x, z) + .4, z, Math.cos(a) * s, 1 + Math.random() * 2, Math.sin(a) * s, 1.3 + Math.random() * 1.2, .9, 5, c[0], c[1], c[2], .32); } }
+    if (h.agl < 22 && h.rpm > .5) { const g = this.ground(h.pos.x, h.pos.z), wet = g <= WATER + .01, deck = near.dist < 16 || !!this.roads.bore(h.pos.x, h.pos.z, h.pos.y), c = wet ? [.6, .66, .7] : g > 900 ? [.85, .88, .94] : [.34, .30, .22], k = (1 - h.agl / 22) * h.load * h.rpm * (deck ? .25 : 1); let q = 60 * dt * k; while (q > Math.random()) { q--; const a = Math.random() * 6.283, R = 4 + Math.random() * 5, s = 9 + Math.random() * 13, x = h.pos.x + Math.cos(a) * R, z = h.pos.z + Math.sin(a) * R; this.fx.emit(DUST, x, this.ground(x, z) + .4, z, Math.cos(a) * s, 1 + Math.random() * 2, Math.sin(a) * s, 1.3 + Math.random() * 1.2, .9, 5, c[0], c[1], c[2], .32); } }
     if (h.hp < h.t.hp * .4 && Math.random() < dt * 30) this.fx.emit(SMOKE, h.pos.x + rr(.4), h.pos.y + 1.4, h.pos.z + rr(.4), h.vel.x * .3, 1, h.vel.z * .3, 2.6, .5, 3.4, .06, .06, .06, .6);
     if (this.school) this.school.update(dt, this);
   }
@@ -264,6 +284,7 @@ class Game {
       this.camOff = this.camOff || V(); const off = want.sub(h.pos); if (this.camSnap) { this.camOff.copy(off); this.camSnap = false; } else this.camOff.lerp(off, 1 - Math.exp(-14 * dt)); c.position.copy(h.pos).add(this.camOff); c.lookAt(_c.copy(c.position).add(dir));
       if (this.mode === 'advanced') c.rotateZ(Math.atan2(-V(1, 0, 0).applyQuaternion(h.q).y, 1) * -.25);
     }
+    if (!inside) this.roads.camera(c.position, h.pos);
     const s = h.shake * .02; if (s > 1e-4) { c.rotateX(rr(s)); c.rotateY(rr(s)); } const f = inside ? (c.aspect < 1.2 ? 82 : 72) : 62 + clamp(h.speed - 40, 0, 40) * .2; if (Math.abs(c.fov - f) > .05) { c.fov = damp(c.fov, f, inside ? 12 : 2, dt); c.updateProjectionMatrix(); }
   }
   frame() {
@@ -293,7 +314,8 @@ class Game {
   }
   render() {
     const c = this.camera, h = this.heli, s = this.sun; this.r.info.reset(); this.frustum ||= new THREE.Frustum(); this.frustum.setFromProjectionMatrix(this.pm = (this.pm || new THREE.Matrix4()).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
-    this.bases.update(h.pos); this.terrain.update(c, this.frustum); this.forest.update(c.position, this.warm ? 3 : 200); this.warm = true;
+    this.indoor = this.roads.dark(h.pos); this.scene.environmentIntensity = 1 - .65 * this.indoor;
+    this.bases.update(h.pos); this.roads.update(h.pos); this.terrain.update(c, this.frustum); this.forest.update(c.position, this.warm ? 3 : 200); this.warm = true;
     // the shadow map covers the area just ahead of the camera, snapped to texels so shadows do not crawl
     const R = 130, k = s.shadow.camera; if (k.right !== R) { k.left = k.bottom = -R; k.right = k.top = R; k.updateProjectionMatrix(); }
     const f = _a.set(0, 0, -1).applyQuaternion(c.quaternion); f.y = 0; f.normalize(); _b.copy(h.pos).addScaledVector(f, 70); _b.y = Math.min(_b.y, this.terrain.surface(_b.x, _b.z) + 60); const tx = 2 * R / s.shadow.mapSize.x, L = U.uSunDir.value; const X = _c.set(0, 1, 0).cross(L).normalize(), Y = L.clone().cross(X); const a = Math.round(_b.dot(X) / tx) * tx, b = Math.round(_b.dot(Y) / tx) * tx, d = _b.dot(L); s.target.position.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(L, d); s.position.copy(s.target.position).addScaledVector(L, 600);
@@ -316,21 +338,21 @@ class School {
       { name: 'LAND', text: ['Come to a hover over the pad, then lower the collective gently.', 'Touch down below 400 fpm without sideways drift, then collective fully down.'], ok: h => h.onGround && h.coll < .15, hold: 1 },
     ];
     if (isTouch) [
-      ['Tap ENGINE to start it. Leave the throttle stick alone.', 'Wait for the rotor to reach 100 %.'],
-      ['Push the left stick up a little at a time until the skids leave the ground.', 'Push it left or right for the torque pedals.'],
+      ['Tap ENGINE to start it. Leave the throttle slider at the bottom.', 'Wait for the rotor to reach 100 %.'],
+      ['Slide the throttle up a little at a time until the skids leave the ground.', 'Hold the nose straight with the yaw slider.'],
       ['Hold the phone level and stay at 5 to 80 ft for 5 seconds.', 'Tilt gently against any drift.'],
-      ['Tilt the top of the phone away to fly forward and add throttle.', 'In forward flight the pedals switch off: tilt left or right to turn.'],
-      ['Return to a helipad (green marker). Tilt back to slow down,', 'pull the left stick down to descend. Do not drop fast while slow.'],
-      ['Hover over the pad and ease the left stick down.', 'Keep pulling it down until the helicopter settles.'],
+      ['Tilt the top of the phone away to fly forward and add throttle.', 'In forward flight the yaw slider switches off: tilt left or right to turn.'],
+      ['Return to a helipad (green marker). Tilt back to slow down,', 'slide the throttle down to descend. Do not drop fast while slow.'],
+      ['Hover over the pad and ease the throttle slider down.', 'Keep easing it down until the helicopter settles.'],
     ].forEach((t, i) => { this.steps[i].text = t; });
   }
   plane() {
     const t = isTouch; this.i = 0; this.prog = 0; this.steps = [
-      { name: 'START UP', text: t ? ['Tap ENGINE to start it. Leave the throttle stick alone.', 'The brakes hold while the throttle is closed.'] : ['Press I to start the engine. Hold B for the brakes.', 'Look around: the instruments are live in the cockpit (V).'], ok: h => h.engine && h.rpm > .34, hold: 1 },
-      { name: 'TAKE-OFF', text: t ? ['Push the left stick up for full throttle and steer with its left and right.', 'Past 100 kt tilt back gently and let it fly off.'] : ['Throttle up smoothly with W. The propeller pulls left: hold right rudder (D).', 'Past 100 kt bring the stick back gently and let it fly off.'], ok: h => !h.onGround && h.agl > 18, hold: .5 },
+      { name: 'START UP', text: t ? ['Tap ENGINE to start it. Leave the throttle slider at the bottom.', 'The brakes hold while the throttle is closed.'] : ['Press I to start the engine. Hold B for the brakes.', 'Look around: the instruments are live in the cockpit (V).'], ok: h => h.engine && h.rpm > .34, hold: 1 },
+      { name: 'TAKE-OFF', text: t ? ['Slide the throttle to the top and steer with the yaw slider.', 'Past 100 kt tilt back gently and let it fly off.'] : ['Throttle up smoothly with W. The propeller pulls left: hold right rudder (D).', 'Past 100 kt bring the stick back gently and let it fly off.'], ok: h => !h.onGround && h.agl > 18, hold: .5 },
       { name: 'CLEAN UP', text: t ? ['Gear and flaps move by themselves.', 'Climb gently to 500 ft.'] : ['Gear up with G, flaps up with R. Climb gently, never below 120 kt.', 'Pass 500 ft above the ground.'], ok: h => h.gearPos < .1 && h.agl > 150, hold: .5 },
       { name: 'TURN', text: ['Roll into a bank, then pull to bring the nose round.', 'Turn through 90 degrees. If it shudders you are pulling too hard: ease off.'], ok: (h, g, s) => { s.y0 ??= h.yaw; return Math.abs(Math.atan2(Math.sin(h.yaw - s.y0), Math.cos(h.yaw - s.y0))) > 1.5; }, hold: .3 },
-      { name: 'APPROACH', text: t ? ['Fly back and line up with a runway (green marker).', 'Pull the left stick down to slow below 150 kt.'] : ['Line up with a runway (green marker). Throttle back below 160 kt.', 'Gear down (G), flaps down (R, twice). Fly through the green gates.'], ok: h => !!h.assist && h.gearPos > .9 && h.speed < 82 && h.agl < 260, hold: 1 },
+      { name: 'APPROACH', text: t ? ['Fly back and line up with a runway (green marker).', 'Slide the throttle down to slow below 150 kt.'] : ['Line up with a runway (green marker). Throttle back below 160 kt.', 'Gear down (G), flaps down (R, twice). Fly through the green gates.'], ok: h => !!h.assist && h.gearPos > .9 && h.speed < 82 && h.agl < 260, hold: 1 },
       { name: 'LAND', text: t ? ['Follow the gates at about 105 kt. Close the throttle over the runway,', 'then tilt back a little and let it settle.'] : ['Follow the gates at about 105 kt. Close the throttle over the runway end,', 'raise the nose and let it settle. Then hold B to stop.'], ok: (h, g) => h.onGround && h.speed < 3 && g.bases.nearest(h.pos).dist < 800, hold: .5 },
     ];
   }
