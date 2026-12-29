@@ -18,7 +18,7 @@ export class Heli {
     this.group = new THREE.Group();
     const model = gltf.scene.clone(true); model.scale.setScalar(1 / .0165); model.rotation.y = Math.PI / 2; model.position.y = 4.36 + SKID;
     model.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.material = patch(o.material.clone(), 'heli'); if (o.material.transparent) { o.castShadow = false; o.material.envMapIntensity = 1.6; } });
-    this.group.add(model); this.mainRotor = model.getObjectByName('main_rotor'); this.tailRotor = model.getObjectByName('tail_rotor');
+    this.body = model.getObjectByName('body'); this.group.add(model); this.mainRotor = model.getObjectByName('main_rotor'); this.tailRotor = model.getObjectByName('tail_rotor');
     const blur = (r) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: { ...U, k: { value: 0 }, ph: { value: 0 }, R: { value: r } },
       vertexShader: 'varying vec2 q; uniform float R; void main(){ q = position.xy/R; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -89,6 +89,10 @@ export class Heli {
       rz = -c.roll * 1.25 * s + stall * .5;                                        // retreating blade stall rolls left
       const grip = this.onGround ? smoothstep(.55, .95, this.load) : 1;               // skids hold the heading until light
       ry = (-c.yaw * 1.0 * s - (coll - .47) * 1.0 * R2 * (1 - .45 * this.etl)) * grip - vb.x * .012 * smoothstep(4, 25, V);   // rotor torque, weathervaning
+      if (c.coordinate) {                                                        // phone: turn co-ordination replaces the pedals
+        const bank = Math.atan2(-v1.set(1, 0, 0).applyQuaternion(this.q).y, this.up.y);
+        ry += (-G * Math.tan(clamp(bank, -.9, .9)) / Math.max(V, 12) - vb.x * .06 - ry) * c.coordinate;
+      }
       const n = this.vrs * .5 + stall * .3 + (1 - Math.abs(this.etl * 2 - 1)) * .05 * (hs > 3 ? 1 : 0);
       if (n > .02) { rx += (Math.random() - .5) * n * 1.6; rz += (Math.random() - .5) * n * 1.6; }
       this.shake = Math.max(this.shake, n * .5);

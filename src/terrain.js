@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WORLD, WATER, U, patch, pass, draw, clamp } from './shared.js';
 
+
 const N = 2048, CELL = WORLD / N, M = N - 1, LEAF = 128, GRID = 32, LEVELS = 8, R = 4.8, MAXP = 1400;
 
 export class Terrain {
@@ -12,12 +13,14 @@ export class Terrain {
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
       return t;
     };
-    U.uHeight.value = tex(this.h, THREE.RedFormat, THREE.FloatType); U.uHeight.value.needsUpdate = true;
+    const fl = renderer.extensions.has('OES_texture_float_linear');           // many phones cannot smooth 32-bit textures
+    U.uHeight.value = fl ? tex(this.h, THREE.RedFormat, THREE.FloatType) : tex(Uint16Array.from(this.h, THREE.DataUtils.toHalfFloat), THREE.RedFormat, THREE.HalfFloatType);
+    U.uHeight.value.needsUpdate = true;
     const at = U.uAttr.value = tex(this.attr, THREE.RGBAFormat, THREE.UnsignedByteType);
     at.generateMipmaps = true; at.minFilter = THREE.LinearMipmapLinearFilter; at.anisotropy = 4; at.needsUpdate = true;
     this.renderer = renderer;
     this.shadowRT = new THREE.WebGLRenderTarget(1024, 1024, {
-      type: THREE.FloatType, format: THREE.RedFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
+      type: fl ? THREE.FloatType : THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
     });
     U.uSunShadow.value = this.shadowRT.texture;
     // For every column: the lowest altitude that still sees the sun. Works for the ground and for things in the air.

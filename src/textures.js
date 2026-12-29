@@ -98,7 +98,7 @@ export function makeGroundMaterials(renderer, size) {
         gl_FragColor = vec4(n.xy*.5+.5, r, ao);
       }
     }`, { layer: { value: 0 }, mode: { value: 0 }, px: { value: 1 / size }, tH: { value: null } });
-  const hrt = new THREE.WebGLRenderTarget(size, size, { type: THREE.FloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+  const hrt = new THREE.WebGLRenderTarget(size, size, { type: renderer.extensions.has('OES_texture_float_linear') ? THREE.FloatType : THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
   m.uniforms.tH.value = hrt.texture;
   for (let l = 0; l < 4; l++) {
     const hp = pass(COMMON + `void main(){ vec2 u = vUv; float h = 0., m1 = .5, m2 = .5; ${HEIGHTS[l]} gl_FragColor = vec4(clamp(h,0.,1.), m1, m2, 1.); }`);

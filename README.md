@@ -6,6 +6,8 @@ and land to repair and rearm before the next one.
 - [Run the game](#run-the-game)
 - [How to play](#how-to-play)
 - [Controls](#controls)
+- [Cockpit view](#cockpit-view)
+- [Phones and tablets](#phones-and-tablets)
 - [Flying in advanced mode](#flying-in-advanced-mode)
 - [Game details](#game-details)
 - [Troubleshooting](#troubleshooting)
@@ -58,7 +60,8 @@ Trees damage the helicopter, and in advanced mode flying into them at speed dest
 |---|---|
 | Left click or `F` | Gun |
 | Right click or `G` | Missile (needs a lock) |
-| `V` | Nose camera on or off |
+| `V` | Switch between chase view and cockpit view |
+| `Z` (hold) | Look around with the mouse (advanced, cockpit view) |
 | `T` | Change the time of day |
 | `Esc` or `P` | Pause: controls, control mode, time of day, graphics |
 
@@ -96,6 +99,43 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 | A / B | Up / down | |
 | Left bumper | Full speed | |
 | Right / left trigger | Gun / missile | Gun / missile |
+
+## Cockpit view
+
+Press `V`, or tap **VIEW** on a phone, to sit in the helicopter. The displays are live, and the cyclic, collective and pedals
+move with your inputs.
+
+| | Seat | What you see |
+|---|---|---|
+| AH-1Z Viper | Rear (pilot) seat of the tandem cockpit | Flight and map displays, a small stores display, narrow framed canopy, the gunner ahead |
+| UH-1Y Venom | Right seat, side by side with the copilot | Two large displays per pilot, standby horizon and altimeter, keypad, centre and overhead consoles |
+
+The layouts are simplified models, built in code from published descriptions and photos:
+[US Navy fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2160217),
+[NAVAIR UH-1Y](https://www.navair.navy.mil/product/UH-1Y-Venom), [NAVAIR AH-1Z](https://www.navair.navy.mil/product/AH-1Z-Viper)
+and Wikimedia Commons photos such as *UH-1Y Glass Cockpit* by Ryo Chijiiwa. No image or model data was copied into the game.
+
+## Phones and tablets
+
+Open the game on the phone and hold it sideways. Allow motion access if the browser asks.
+
+| Control | Beginner | Advanced |
+|---|---|---|
+| Left stick up / down | Climb / descend | Throttle (collective): it stays where you leave it |
+| Left stick left / right | Torque pedals | Torque pedals |
+| Tilt top of phone away / back | Fly forward / back | Cyclic forward / back |
+| Tilt left / right | Turn | Bank (turns the helicopter in forward flight) |
+| **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
+| **VIEW**, **CENTRE**, **II** | Cockpit view, set the current tilt as level, pause | Same, plus **ENGINE** |
+| Drag on the screen | Aim | Look around in the cockpit |
+
+- **Torque pedals switch off in forward flight** (above about 25 knots), so the nose stays steady while you shoot. Turn by tilting.
+- To help with aiming, the sight follows the nearest target ahead and the gun leads it.
+- In advanced mode on a phone, a stabiliser holds the attitude you tilt to and damps drift in the hover. With a keyboard and
+  mouse, advanced mode has no such help.
+- No motion sensor, or you prefer not to tilt? Choose **Two sticks** in the pause menu.
+- Motion sensors only work over HTTPS (such as GitHub Pages) or on `localhost`. A computer's address on your Wi-Fi
+  (`http://192.168...`) will not give tilt control.
 
 ## Flying in advanced mode
 
@@ -166,6 +206,7 @@ Your best score is saved in the browser.
 | `serve.py` | Local web server |
 | `src/main.js` | Game loop, weapons, swarms, camera, flight school |
 | `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
+| `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sticks and tilt sensor |
 | `src/drones.js`, `src/base.js` | Drone models and behaviour, helipads |
 | `src/worldgen.worker.js` | Heightmap, erosion, helipad sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
 | `src/terrain.js`, `src/trees.js` | Terrain, water and forest rendering |

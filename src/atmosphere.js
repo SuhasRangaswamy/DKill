@@ -194,11 +194,12 @@ export class Atmosphere {
   }
 
   setSize(w, h, samples) {
-    for (const k of ['main', 'comp', 'cur', 'hA', 'hB']) if (this[k]) { this[k].depthTexture?.dispose(); this[k].dispose(); }
+    for (const k of ['main', 'comp', 'over', 'cur', 'hA', 'hB']) if (this[k]) { this[k].depthTexture?.dispose(); this[k].dispose(); }
     this.mips?.forEach(m => m.dispose());
     const H = THREE.HalfFloatType, w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2), o = { type: H, depthBuffer: false };
     this.main = new THREE.WebGLRenderTarget(w, h, { type: H, samples, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
     this.comp = new THREE.WebGLRenderTarget(w, h, o);
+    this.over = new THREE.WebGLRenderTarget(w, h, { type: H, samples });
     this.cur = new THREE.WebGLRenderTarget(w2, h2, o); this.hA = new THREE.WebGLRenderTarget(w2, h2, o); this.hB = new THREE.WebGLRenderTarget(w2, h2, o);
     this.mips = []; for (let i = 0, a = w2, b = h2; i < 6; i++) { this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); }
     this.cloudPass.uniforms.uFull.value.set(w, h); this.w = w; this.h = h; this.frame = 0;
@@ -215,7 +216,15 @@ export class Atmosphere {
     this.frame = 0;
   }
 
-  render(scene, camera, particles) {
+  // The cockpit: drawn on its own (short near plane, own depth) and laid over the world.
+  drawOverlay(o) {
+    const r = this.r, old = r.getClearColor(new THREE.Color()), oa = r.getClearAlpha();
+    r.setClearColor(0x000000, 0); r.setRenderTarget(this.over); r.clear(); r.render(o.scene, o.camera); r.setClearColor(old, oa);
+    this.overPass ||= pass('varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, vUv); }', { t: { value: null } },
+      { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.overPass.uniforms.t.value = this.over.texture; draw(r, this.overPass, this.comp);
+  }
+  render(scene, camera, particles, overlay) {
     const r = this.r, c = this.cam;
     U.uCamPos.value.copy(camera.position);
     draw(r, this.skyPass, this.sky);
@@ -229,6 +238,7 @@ export class Atmosphere {
     draw(r, this.compPass, this.comp);
     const ac = r.autoClear; r.autoClear = false;
     particles.setDepth(c, this.w, this.h); r.setRenderTarget(this.comp); r.render(particles.scene, camera); r.autoClear = ac;
+    if (overlay) this.drawOverlay(overlay);
     let src = this.comp;
     this.mips.forEach((m, i) => { const d = this.down.uniforms; d.t.value = src.texture; d.first.value = i ? 0 : 1; d.px.value.set(1 / src.width, 1 / src.height); draw(r, this.down, m); src = m; });
     for (let i = this.mips.length - 1; i > 0; i--) { const d = this.up.uniforms, m = this.mips[i]; d.t.value = m.texture; d.px.value.set(1 / m.width, 1 / m.height); draw(r, this.up, this.mips[i - 1]); }
