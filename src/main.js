@@ -79,10 +79,10 @@ class Game {
   start() {
     for (const d of this.drones) this.scene.remove(d.mesh); for (const m of this.missiles) this.scene.remove(m.mesh); this.drones = []; this.sites = []; this.missiles = []; this.bullets = []; this.bolts = []; this.score = this.kills = 0; this.level = 1; this.lives = 3; this.respawn(true);
     for (let i = 0; i < 3; i++) this.newSite(i === 0); this.school = this.mode === 'advanced' ? new School(this.heli.fixed) : null; this.play();
-    const tc = this.input.touch, fx = this.heli.fixed; if (fx && this.mode === 'beginner') this.hud.say(tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Then point the mouse where you want to go.', '#ffc24b', 7); else this.hud.say(this.mode === 'advanced' ? (tc ? 'Cold start. Follow flight school.' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Slide the throttle up to lift off.' : 'Hold SPACE to lift off. Hunt the red contacts.'), '#ffc24b', 6);
+    const tc = this.input.touch, fx = this.heli.fixed; if (fx && this.mode === 'beginner') this.hud.say(tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Then point the mouse where you want to go.', '#ffc24b', 7); else this.hud.say(this.mode === 'advanced' ? (tc ? '' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Slide the throttle up to lift off.' : 'Hold SPACE to lift off. Hunt the red contacts.'), '#ffc24b', 6);
   }
   play() { this.state = 'play'; this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('menu').hidden = $('pause').hidden = $('over').hidden = true; this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
-  pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); $('pause').hidden = false; }
+  pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); this.touchUi(); $('pause').hidden = false; }
   gameOver() { this.state = 'over'; this.playing = false; this.input.active = false; document.exitPointerLock?.(); this.snd.mute(true); const best = Math.max(+load('best', 0), this.score); save('best', best); $('final').textContent = `${this.score.toLocaleString()} points, ${this.kills} drones, threat level ${this.level}. Best: ${best.toLocaleString()}.`; $('over').hidden = false; }
   setMode(m) { this.mode = m; save('mode', m); const h = this.heli; if (this.state === 'pause') { this.input.coll = h.onGround ? 0 : h.fixed ? clamp(h.coll, 0, 1) : clamp(h.thrust / (9.81 * h.t.power), 0, 1); this.input.trim.x = this.input.trim.y = 0; this.aim.yaw = h.yaw; this.aim.pitch = -.08; h.hold = null; if (m === 'beginner') h.engine = true; this.school = m === 'advanced' && h.onGround ? new School(h.fixed) : null; } else h.engine = m === 'beginner', h.rpm = h.engine ? (h.fixed ? .4 : 1) : 0; this.syncMenu(); }
 
@@ -176,6 +176,7 @@ class Game {
     document.body.classList.add('touch');
     const T = this.input.touch = new Touch($('touch'), k => { if (this.state !== 'play') return; if (k === 'view') this.toggleView(); if (k === 'pause') this.pause(); if (k === 'centre') { T.recentre(); this.aim.pitch = -.08; this.look.x = this.look.y = 0; this.hud.say('TILT CENTRED', '#eef4f1', 1.2); } if (k === 'engine' && this.mode === 'advanced') this.toggleEngine(); });
     T.useTilt = load('tilt', 'on') === 'on';
+    $('hometip').hidden = !!document.documentElement.requestFullscreen || !!navigator.standalone;      // iPhones have no full-screen button
   }
   goMobile() {
     const T = this.input.touch; if (T.useTilt) T.enable();
@@ -189,7 +190,9 @@ class Game {
   touchUi() {
     const T = this.input.touch; if (!T) return; const play = this.state === 'play'; $('touch').hidden = !play; document.body.classList.toggle('playing', play);
     if (!play) return;
-    $('stickR').hidden = T.tilting; $('centre').hidden = !T.tilting; $('engine').hidden = this.mode !== 'advanced'; $('bmsl').hidden = !!this.heli.fixed;
+    $('stickR').hidden = T.tilting; $('centre').hidden = !T.tilting; $('bmsl').hidden = !!this.heli.fixed; this.hud.tools = $('tools').children.length * (Math.max(38, 42 * this.hud.u) + 8) - (T.tilting ? 0 : 50);
+    const h = this.heli, set = (e, t) => { if (e.textContent !== t) e.textContent = t; }; $('engine').hidden = this.mode !== 'advanced' || h.engine && !h.onGround; $('engine').classList.toggle('start', !h.engine); set($('engine'), h.engine ? 'ENGINE OFF' : 'START ENGINE');
+    set($('bfire').lastChild, String(h.ammo)); $('bfire').classList.toggle('low', h.ammo < h.t.gun * .1); set($('bmsl').lastChild, String(h.msl || 0)); $('bmsl').classList.toggle('low', !h.msl); $('bmsl').classList.toggle('locked', !!this.lock && this.lockT >= 1 && h.msl > 0);
     $('yaw').classList.toggle('off', this.input.ff > .5); T.paint();
     const [hi, lo] = this.mode === 'advanced' ? ['MAX', 'IDLE'] : this.heli.fixed ? ['FAST', 'SLOW'] : ['UP', 'DOWN']; $('thr').dataset.hi = hi; $('thr').dataset.lo = lo;
     if (T.useTilt && !T.sensorSeen && T.asked && performance.now() - T.asked > 2500 && !this.warnedTilt) { this.warnedTilt = true; this.hud.say('NO MOTION SENSOR: USE THE ON-SCREEN STICK', '#ffc24b', 5); }
@@ -338,7 +341,7 @@ class School {
       { name: 'LAND', text: ['Come to a hover over the pad, then lower the collective gently.', 'Touch down below 400 fpm without sideways drift, then collective fully down.'], ok: h => h.onGround && h.coll < .15, hold: 1 },
     ];
     if (isTouch) [
-      ['Tap ENGINE to start it. Leave the throttle slider at the bottom.', 'Wait for the rotor to reach 100 %.'],
+      ['Tap START ENGINE. Leave the throttle slider at the bottom.', 'Wait for the rotor to reach 100%.'],
       ['Slide the throttle up a little at a time until the skids leave the ground.', 'Hold the nose straight with the yaw slider.'],
       ['Hold the phone level and stay at 5 to 80 ft for 5 seconds.', 'Tilt gently against any drift.'],
       ['Tilt the top of the phone away to fly forward and add throttle.', 'In forward flight the yaw slider switches off: tilt left or right to turn.'],
@@ -348,7 +351,7 @@ class School {
   }
   plane() {
     const t = isTouch; this.i = 0; this.prog = 0; this.steps = [
-      { name: 'START UP', text: t ? ['Tap ENGINE to start it. Leave the throttle slider at the bottom.', 'The brakes hold while the throttle is closed.'] : ['Press I to start the engine. Hold B for the brakes.', 'Look around: the instruments are live in the cockpit (V).'], ok: h => h.engine && h.rpm > .34, hold: 1 },
+      { name: 'START UP', text: t ? ['Tap START ENGINE. Leave the throttle slider at the bottom.', 'The brakes hold while the throttle is closed.'] : ['Press I to start the engine. Hold B for the brakes.', 'Look around: the instruments are live in the cockpit (V).'], ok: h => h.engine && h.rpm > .34, hold: 1 },
       { name: 'TAKE-OFF', text: t ? ['Slide the throttle to the top and steer with the yaw slider.', 'Past 100 kt tilt back gently and let it fly off.'] : ['Throttle up smoothly with W. The propeller pulls left: hold right rudder (D).', 'Past 100 kt bring the stick back gently and let it fly off.'], ok: h => !h.onGround && h.agl > 18, hold: .5 },
       { name: 'CLEAN UP', text: t ? ['Gear and flaps move by themselves.', 'Climb gently to 500 ft.'] : ['Gear up with G, flaps up with R. Climb gently, never below 120 kt.', 'Pass 500 ft above the ground.'], ok: h => h.gearPos < .1 && h.agl > 150, hold: .5 },
       { name: 'TURN', text: ['Roll into a bank, then pull to bring the nose round.', 'Turn through 90 degrees. If it shudders you are pulling too hard: ease off.'], ok: (h, g, s) => { s.y0 ??= h.yaw; return Math.abs(Math.atan2(Math.sin(h.yaw - s.y0), Math.cos(h.yaw - s.y0))) > 1.5; }, hold: .3 },

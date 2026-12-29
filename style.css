@@ -38,41 +38,55 @@ kbd { display: inline-block; font: inherit; font-size: 12px; color: var(--ink); 
 /* phones and tablets */
 body.touch { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
 .side { touch-action: pan-y; }
+/* --u is set in hud.js from the screen size; everything here scales with it. --sl and --sr keep clear of the notch. */
+:root { --u: 1; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --el: max(10px, var(--sl)); --er: max(10px, var(--sr)); --eb: max(10px, calc(var(--sb) * .6)); --fire: max(66px, calc(92px * var(--u))); }
 #touch, #lookpad { position: fixed; inset: 0; }
+#touch { padding: 0 var(--sr) 0 var(--sl); }
 #lookpad { touch-action: none; }
 .stick, #touch button { position: absolute; touch-action: none; }
-.stick { --d: clamp(128px, 38vh, 190px); width: var(--d); height: var(--d); bottom: max(14px, env(safe-area-inset-bottom)); border-radius: 50%; border: 2px solid var(--line); background: rgba(8, 16, 20, .34); font-size: 10px; color: var(--mute); }
-#stickR { right: calc(max(16px, env(safe-area-inset-right)) + 96px); }
+.stick { --d: max(104px, calc(140px * var(--u))); width: var(--d); height: var(--d); right: calc(var(--er) + var(--fire) + 14px); bottom: var(--eb); border-radius: 50%; border: 1.5px solid var(--line); background: rgba(8, 16, 20, .22); font-size: 10px; color: var(--mute); }
 .stick i { position: absolute; left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; background: rgba(255, 194, 75, .55); border: 2px solid var(--amber); pointer-events: none; }
 .stick span { position: absolute; pointer-events: none; white-space: nowrap; }
 .stick .t { top: 6px; left: 50%; transform: translateX(-50%); }
 .stick .b { bottom: 6px; left: 50%; transform: translateX(-50%); }
-.stick .l { left: 7px; top: 50%; transform: translateY(-50%); }
-.stick .r { right: 7px; top: 50%; transform: translateY(-50%); }
-.slider { --k: 56px; --v: .5; position: absolute; touch-action: none; bottom: max(14px, env(safe-area-inset-bottom)); border-radius: 30px; border: 2px solid var(--line); background: rgba(8, 16, 20, .42); font-size: 10px; font-weight: 700; color: var(--mute); }
-.slider i { position: absolute; z-index: 1; box-sizing: border-box; width: calc(var(--k) - 8px); height: calc(var(--k) - 8px); border-radius: 50%; background: rgba(255, 194, 75, .62); border: 2px solid var(--amber); display: grid; place-content: center; font-style: normal; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
-.slider b { position: absolute; pointer-events: none; white-space: nowrap; }
-.slider::before, .slider::after { position: absolute; pointer-events: none; }
+.stick .l { left: 9px; top: 50%; transform: translateY(-50%); font-size: 18px; }
+.stick .r { right: 9px; top: 50%; transform: translateY(-50%); font-size: 18px; }
+.stick.used span { opacity: 0; }
+.slider { --k: max(46px, calc(56px * var(--u))); --v: .5; position: absolute; box-sizing: border-box; touch-action: none; bottom: var(--eb); border-radius: 40px; border: 1.5px solid var(--line); background: rgba(8, 16, 20, .26); font-size: 10px; font-weight: 700; color: var(--mute); transition: opacity .35s; }
+.slider i { position: absolute; z-index: 1; box-sizing: border-box; width: calc(var(--k) - 8px); height: calc(var(--k) - 8px); border-radius: 50%; background: rgba(214, 160, 58, .82); border: 2px solid var(--amber); display: grid; place-content: center; font-style: normal; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.slider b, .slider::before, .slider::after { position: absolute; pointer-events: none; white-space: nowrap; transition: opacity .6s; }
 .slider::before { content: attr(data-hi); } .slider::after { content: attr(data-lo); }
-#thr { box-sizing: border-box; left: max(16px, env(safe-area-inset-left)); width: var(--k); height: clamp(140px, 38vh, 230px); }
-#thr i { left: 2px; bottom: calc(2px + (100% - var(--k) + 4px) * var(--v)); }
+.slider.used b, .slider.used::before, .slider.used::after { opacity: 0; }                  /* names go once the player has used it */
+#thr { left: var(--el); width: var(--k); height: clamp(104px, 46vh, 250px); }
+#thr i { left: 2.5px; bottom: calc(2.5px + (100% - var(--k) + 3px) * var(--v)); }
 #thr::before { top: 9px; left: 0; right: 0; text-align: center; } #thr::after { bottom: 9px; left: 0; right: 0; text-align: center; }
-#thr b { left: calc(100% + 3px); top: 50%; writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); }
-#yaw { box-sizing: border-box; left: calc(max(16px, env(safe-area-inset-left)) + 82px); width: clamp(150px, 24vw, 250px); height: var(--k); }
-#yaw i { top: 2px; left: calc(2px + (100% - var(--k) + 4px) * var(--v)); }
-#yaw::before { right: 12px; top: 50%; transform: translateY(-50%); } #yaw::after { left: 12px; top: 50%; transform: translateY(-50%); }
+#thr[data-mode="lever"]::after { content: none; }
+#thr b { left: calc(100% + 3px); top: 8px; }
+#yaw { left: calc(var(--el) + max(62px, 78px * var(--u))); width: max(144px, calc(210px * var(--u))); height: var(--k); }
+#yaw i { top: 2.5px; left: calc(2.5px + (100% - var(--k) + 3px) * var(--v)); }
+#yaw::before, #yaw::after { top: 50%; transform: translateY(-54%); font-size: 20px; opacity: .8; } #yaw::before { right: 14px; } #yaw::after { left: 14px; }
 #yaw b { left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); }
-#yaw.off { opacity: .45; } #yaw.off b { color: var(--amber); } #yaw.off b::after { content: ' OFF'; }
-#touch button[data-btn] { border-radius: 50%; text-align: center; padding: 0; font-weight: 700; font-size: 13px; background: rgba(8, 16, 20, .45); }
+#yaw.off { opacity: 0; }
+#touch button[data-btn] { border-radius: 50%; text-align: center; padding: 0; font-weight: 700; font-size: max(11px, calc(13px * var(--u))); line-height: 1.15; background: rgba(8, 16, 20, .3); }
 #touch button.on { background: rgba(255, 194, 75, .45); }
-#bfire { right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 86px; height: 86px; border-color: #ff5a45; }
-#bmsl { right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 100px); width: 70px; height: 70px; border-color: var(--amber); }
-#tools { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
-#tools button[data-btn] { position: static; width: 62px; height: 34px; border-radius: 8px; font-size: 11px; }
-@media (max-width: 950px) { #tools { width: 132px; flex-wrap: wrap; justify-content: center; } }
+#touch button small { display: block; font-size: max(10px, calc(12px * var(--u))); font-weight: 600; color: var(--mute); }
+#touch button.low small { color: #ff8a78; }
+#bfire { right: var(--er); bottom: var(--eb); width: var(--fire); height: var(--fire); border: 2px solid #ff5a45; }
+#bmsl { --m: max(56px, calc(70px * var(--u))); right: calc(var(--er) + (var(--fire) - var(--m)) / 2); bottom: calc(var(--eb) + var(--fire) + 10px); width: var(--m); height: var(--m); border: 2px solid rgba(255, 194, 75, .55); font-size: max(10px, calc(11px * var(--u))) !important; }
+#touch #bmsl.locked { background: rgba(255, 90, 69, .6); border-color: #fff; }
+#tools { position: absolute; right: var(--er); top: 8px; display: flex; gap: 8px; }
+#tools button[data-btn] { position: relative; width: max(38px, calc(42px * var(--u))); height: max(38px, calc(42px * var(--u))); border-radius: 10px; display: grid; place-content: center; }
+#tools button::after { content: ''; position: absolute; inset: -4px; }                    /* a little more to hit than what shows */
+#tools svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+#touch #engine { left: 50%; bottom: var(--eb); transform: translateX(-50%); width: auto; padding: 9px 16px; border-radius: 8px; }
+#touch #engine.start { color: #1b1402; background: var(--amber); border-color: var(--amber); }
 #rotate { display: none; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; place-content: center; position: fixed; inset: 0; background: var(--bg); text-align: center; padding: 24px; } }
 @media (max-height: 560px) {
-  h1 { font-size: 36px; } h2 { margin: 12px 0 6px; } .side { padding: 16px 18px; } .go { margin-top: 12px; padding: 10px; }
-  .side .lead { margin-top: 4px; font-size: 13px; }
+  h1 { font-size: 32px; } h2 { margin: 10px 0 6px; } .go { margin-top: 12px; padding: 10px; }
+  .side { width: min(760px, 100vw); padding: 14px max(18px, var(--sr)) 14px max(18px, var(--sl)); }
+  .side .lead { margin-top: 4px; font-size: 13px; } .cards { grid-template-columns: repeat(3, 1fr); } .cards .wide { grid-column: auto; } .cards span { font-size: 12px; }
+  .keys { grid-template-columns: 1fr 1fr; column-gap: 18px; font-size: 13px; }
+  #menu .lead { display: none; } #menu .go { position: sticky; bottom: 0; z-index: 1; width: 190px; margin: 10px 0 0 auto; box-shadow: 0 0 0 6px rgba(9, 17, 20, .9); }      /* always in reach without scrolling */
 }
+@media (max-height: 560px) and (max-width: 620px) { .cards { grid-template-columns: 1fr 1fr; } .cards .wide { grid-column: 1 / -1; } }

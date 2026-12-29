@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>DKill: drone hunter</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c1518">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DKill">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
 </head>
@@ -16,16 +23,16 @@
 <div id="touch" hidden>
   <div id="lookpad"></div>
   <div id="thr" class="slider" aria-label="Throttle"><b>THROTTLE</b><i></i></div>
-  <div id="yaw" class="slider" data-lo="◀" data-hi="▶" aria-label="Yaw"><b>YAW</b><i></i></div>
-  <div id="stickR" class="stick" aria-label="Forward, back and turn"><span class="t">FORWARD</span><span class="b">BACK</span><span class="l">◀</span><span class="r">▶</span><i></i></div>
-  <button data-btn="fire" id="bfire">FIRE</button>
-  <button data-btn="msl" id="bmsl">MISSILE</button>
+  <div id="yaw" class="slider" data-lo="‹" data-hi="›" aria-label="Yaw"><b>YAW</b><i></i></div>
+  <div id="stickR" class="stick" aria-label="Forward, back and turn"><span class="t">FORWARD</span><span class="b">BACK</span><span class="l">‹</span><span class="r">›</span><i></i></div>
+  <button data-btn="fire" id="bfire">FIRE<small></small></button>
+  <button data-btn="msl" id="bmsl">MISSILE<small></small></button>
   <div id="tools">
-    <button data-btn="pause" aria-label="Pause">❚❚</button>
-    <button data-btn="view">VIEW</button>
-    <button data-btn="centre" id="centre">CENTRE</button>
-    <button data-btn="engine" id="engine">ENGINE</button>
+    <button data-btn="centre" id="centre" aria-label="Set the current tilt as level"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+    <button data-btn="view" aria-label="Switch between cockpit and chase view"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button data-btn="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="3.4"/></svg></button>
   </div>
+  <button data-btn="engine" id="engine">ENGINE</button>
 </div>
 <div id="rotate"><p>Turn your phone sideways to fly.</p></div>
 
@@ -54,6 +61,7 @@
   <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Throttle slider up: take off and fly fast. It stays where you leave it</p><p>Tilt the phone: turn, climb and dive</p><p>Throttle slider down: slow; near a runway it lands itself, then brakes</p><p>Yaw slider: steer on the ground</p></div>
   <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Throttle slider: stays where you leave it; at the bottom it brakes on the ground</p><p>Yaw slider: steer on the ground</p><p>Tilt the phone: bank and pitch</p><p>Gear and flaps move by themselves</p></div>
   <button id="go" class="go">Take off</button>
+  <p class="foot" id="hometip" hidden>To play without the browser bars: tap Share, then Add to Home Screen, and open DKill from there.</p>
   <p class="foot">Best score <b id="best">0</b></p>
 </section>
 

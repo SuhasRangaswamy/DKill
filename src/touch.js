@@ -39,7 +39,7 @@ export class Touch {
     const s = { el, v: 0, id: null, mode: 'spring', moved: false, knob: el.querySelector('i') }; let p0 = 0, v0 = 0;
     const at = e => { const r = el.getBoundingClientRect(), k = vertical ? r.width : r.height; return vertical ? (r.bottom - k / 2 - e.clientY) / (r.height - k) * 2 - 1 : (e.clientX - r.left - k / 2) / (r.width - k) * 2 - 1; };
     const set = e => { s.v = clamp(s.mode === 'lever' ? v0 + at(e) - p0 : at(e), -1, 1); s.moved = true; };
-    const end = e => { if (e.pointerId !== s.id) return; s.id = null; if (s.mode === 'spring') s.v = 0; };
+    const end = e => { if (e.pointerId !== s.id) return; s.id = null; el.classList.add('used'); if (s.mode === 'spring') s.v = 0; };
     el.addEventListener('pointerdown', e => { e.preventDefault(); if (s.id !== null) return; s.id = e.pointerId; try { el.setPointerCapture(s.id); } catch { /* synthetic event */ } p0 = at(e); v0 = s.v; set(e); });
     el.addEventListener('pointermove', e => { if (e.pointerId === s.id) set(e); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end);
@@ -61,7 +61,7 @@ export class Touch {
   stick(el, out) {
     const knob = el.querySelector('i'); let id = null;
     const set = e => { const r = el.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * .75), y = -(e.clientY - r.top - R) / (R * .75); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out.x = x; out.y = y; knob.style.transform = `translate(${x * R * .6}px, ${-y * R * .6}px)`; };
-    const end = e => { if (e.pointerId !== id) return; id = null; out.x = out.y = 0; knob.style.transform = ''; };
+    const end = e => { if (e.pointerId !== id) return; id = null; el.classList.add('used'); out.x = out.y = 0; knob.style.transform = ''; };
     el.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch { /* synthetic event */ } set(e); });
     el.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);

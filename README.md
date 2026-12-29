@@ -120,7 +120,7 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 
 ## Cockpit view
 
-Press `V`, or tap **VIEW** on a phone, to sit in the pilot's seat. The displays and gauges are live, and the stick, collective or throttle and pedals
+Press `V`, or tap the eye button on a phone, to sit in the pilot's seat. The displays and gauges are live, and the stick, collective or throttle and pedals
 move with your inputs.
 
 | | Seat | What you see |
@@ -138,6 +138,17 @@ and Wikimedia Commons photos of the three cockpits, such as *UH-1Y Glass Cockpit
 
 Open the game on the phone and hold it sideways. Allow motion access if the browser asks.
 
+**Play full screen on an iPhone:** Safari's bars take a large part of the screen. Tap **Share**, then **Add to Home Screen**, and open DKill
+from there. Other phones usually go full screen by themselves when you take off.
+
+The layout adapts to the screen, from small phones to tablets, and stays clear of the notch:
+
+- **Top left:** minimap, speed, height above the ground, health bar and lives (dots). A small note appears while the rotor is slow or the landing gear is out.
+- **Top right:** centre the tilt, change the view, pause, and your score.
+- **Weapon buttons** show what is left. **MISSILE** turns red when it has a lock.
+- **Arrows** point to the nearest swarm (red), and to a base (green) when you are damaged or low on ammunition.
+- Controls hide when they do nothing, and their names disappear once you have used them. Large screens also show the compass.
+
 | Control | Beginner | Advanced |
 |---|---|---|
 | Throttle slider (left edge) | Helicopter: climb / descend, springs back to hover. Mustang: fast / slow, stays where you leave it | Throttle (collective), 0 to 100 %. It stays where you leave it |
@@ -145,7 +156,8 @@ Open the game on the phone and hold it sideways. Allow motion access if the brow
 | Tilt top of phone away / back | Fly forward / back | Cyclic forward / back |
 | Tilt left / right | Turn | Bank (turns the helicopter in forward flight) |
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
-| **VIEW**, **CENTRE**, **II** | Cockpit view, set the current tilt as level, pause | Same, plus **ENGINE** |
+| Buttons at the top right | Set the current tilt as level (crosshair), cockpit view (eye), pause | Same |
+| **START ENGINE** / **ENGINE OFF** | | Shown on the ground, and in the air if the engine is off |
 | Drag on the screen | Aim | Look around in the cockpit |
 
 In the Mustang, slide the throttle up to take off and fly fast, and tilt to turn, climb and dive. In beginner mode, slide the
@@ -255,7 +267,8 @@ and dashed amber are tunnels.
 
 | File | What it does |
 |---|---|
-| `index.html`, `style.css` | Page, menus |
+| `index.html`, `style.css` | Page, menus, touch layout |
+| `manifest.webmanifest` | Lets phones install the game and run it full screen |
 | `serve.py` | Local web server |
 | `src/main.js` | Game loop, weapons, swarms, camera, flight school |
 | `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
