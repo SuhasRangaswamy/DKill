@@ -343,7 +343,7 @@ class Game {
     let yaw, pitch; if (this.mode === 'beginner') { yaw = this.aim.yaw; pitch = this.aim.pitch; } else { let d = h.yaw - this.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.camYaw += d * (1 - Math.exp(-5 * dt)); yaw = this.camYaw; pitch = clamp(Math.asin(clamp(h.fwd.y, -1, 1)) * .45, -.5, .5) - .10; pitch = this.camPitch = this.camSnap ? pitch : damp(this.camPitch ?? pitch, pitch, 3, dt); }
     const dir = _a.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); c.up.set(0, 1, 0);
     const inside = this.cockpit && !h.dead && !!this.cabin.models[h.type]; this.inside = inside; if (h.arms) h.arms.visible = !inside && !this.free; this.lookAround(dt, inside); const look = this.look, turned = inside ? 0 : smoothstep(0, .6, Math.hypot(look.x, look.y));
-    h.body.visible = !inside; if (h.tailRotor) h.tailRotor.visible = h.tdisc.visible = !inside; const near = inside ? 2 : 1; if (c.near !== near) { c.near = near; c.updateProjectionMatrix(); }
+    h.body.visible = !inside; if (h.tailRotor) h.tailRotor.visible = h.tdisc.visible = !inside;
     if (inside) {
       // One head direction for the world and the cockpit. The aircraft carries the head; the pilot turns it from there.
       c.position.copy(EYE[h.type]).applyQuaternion(h.q).add(h.pos); this.eye.copy(c.position); const L = this.head;

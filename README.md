@@ -181,7 +181,7 @@ move with your inputs.
 |---|---|---|
 | AH-1Z Viper | Rear (pilot) seat of the tandem cockpit | Flight and map displays, a small stores display, narrow framed canopy, the gunner ahead |
 | UH-1Y Venom | Right seat, side by side with the copilot | Two large displays per pilot, standby horizon and altimeter, keypad, centre and overhead consoles |
-| AS350 Écureuil | Right seat | Open bubble, one small panel in the middle on a narrow pedestal, wide view down past the pedals |
+| AS350 Écureuil | Right seat | Wide black panel under a curved hood: large map, two engine displays, round dials and two flight displays; radio console, breaker panel and green windows in the roof, view down past the pedals |
 | P-51D Mustang | Single seat under the bubble canopy | Black panel with working dials, K-14 gunsight, throttle quadrant on the left, long nose and wings outside |
 
 The interiors are modelled in Blender by the scripts in `assets/src/cockpits/`. The layouts are simplified, and follow published descriptions and photos:

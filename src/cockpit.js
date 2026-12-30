@@ -1,7 +1,7 @@
 // First-person view. The interiors are modelled in Blender (assets/src/cockpits) in the same metres as the aircraft, after photographs:
 //   AH-1Z: the pilot sits in the rear seat behind a deep hood with two large displays and one small one; side-stick controls.
 //   UH-1Y: side by side, pilot on the right; two large displays each, two small ones in the middle, keyboards, pedestal, overhead panel.
-//   AS350: open bubble, pilot on the right, one small panel in the middle on a narrow pedestal.
+//   AS350: pilot on the right, wide black panel under a curved hood, large map on the left, engine displays in the middle, radio console, green roof windows.
 //   P-51D: K-14 gunsight above a black panel of round gauges, green tub, throttle quadrant on the left.
 // Drawn in its own pass with a short near plane, on top of the finished world image, through the same eye and the same head
 // direction as the world, so the window frames and the sight stay where they belong.
@@ -10,9 +10,9 @@ import { U, clamp, patch } from './shared.js';
 import { propDisc } from './plane.js';
 
 // The eye, right / up / back from the aircraft's origin, and how far below it the Blender model's zero lies.
-export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.42, -.20, -1.36), mustang: new THREE.Vector3(0, .775, .87) };
+export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.40, -.17, -1.58), mustang: new THREE.Vector3(0, .775, .87) };
 const DROP = { viper: -2, venom: -2, as350: -2, mustang: 0 };
-export const TILT = { viper: -.15, venom: -.17, as350: -.16, mustang: -.13 };             // the head rests a little below the horizon, so the panel shows
+export const TILT = { viper: -.15, venom: -.17, as350: -.25, mustang: -.13 };             // the head rests a little below the horizon, so the panel shows
 
 // Screens: each is a small canvas redrawn from the live flight data.
 const G = '#7dffa6', W = '#e8f2ee', A = '#ffc24b', R = '#ff5a45', C = '#63d7ff';
@@ -53,8 +53,32 @@ const PAGES = {
     g.save(); g.translate(w / 2, h / 2); g.rotate(-s.roll); const y = s.pitch * h; g.fillStyle = '#1b5d8f'; g.fillRect(-w, -h * 2 + y, w * 2, h * 2); g.fillStyle = '#6e4a24'; g.fillRect(-w, y, w * 2, h * 2); line(g, -w, y, w, y, W, 2); g.restore();
     line(g, w * .25, h / 2, w * .75, h / 2, A, 4); text(g, 'STBY', w / 2, h - 14, W, 14);
   },
+  // AS350: engine limits (arc: power used, box: rotor and gas generator), round dials, radio sets
+  fli(g, w, h, s) {
+    const cx = w * .56, cy = h * .62, r = h * .46, Y = '#e8e23c', at = v => (-120 + v * 200) * DEG, p = s.engine ? .12 + .88 * s.coll : 0; text(g, 'FLI', 26, 20, W, 17); g.lineWidth = 5;
+    for (const [a, b, c] of [[0, .85, Y], [.85, .95, A], [.95, 1, R]]) { g.strokeStyle = c; g.beginPath(); g.arc(cx, cy, r, at(a) - Math.PI / 2, at(b) - Math.PI / 2); g.stroke(); }
+    for (let i = 0; i <= 10; i++) { const q = at(i / 10), S = Math.sin(q), K = -Math.cos(q); line(g, cx + S * r * .86, cy + K * r * .86, cx + S * r, cy + K * r, Y, 2); if (i % 2 === 0) text(g, i, cx + S * r * .7, cy + K * r * .7, W, 16); }
+    line(g, cx, cy, cx + Math.sin(at(p)) * r * .9, cy - Math.cos(at(p)) * r * .9, W, 5); text(g, (p * 10).toFixed(1), cx + 8, cy + 38, p > .95 ? R : W, 30);
+    text(g, 'NG', 24, h * .42, C, 15); text(g, Math.round(s.engine * (68 + 30 * s.coll)), 24, h * .53, W, 21); text(g, 'NR', 24, h * .70, C, 15); text(g, Math.round(s.rpm * 394), 26, h * .81, s.rpm < .9 ? A : W, 21);
+  },
+  gps(g, w, h, s) { radio(g, w, h, [['DTK', String(s.heading).padStart(3, '0') + '°', 'GS', Math.round(s.speed * 1.944) + ' kt'], [s.home, '', '', '']]); },
+  com(g, w, h, s) { radio(g, w, h, [['COM', s.home.split(' ')[0], '', s.home.split(' ')[1] + ' km']]); },
+  nav(g, w, h, s) { radio(g, w, h, [['NAV', String(s.heading).padStart(3, '0') + '°', '', Math.round(s.alt * 3.281) + ' ft']]); },
+  asi(g, w, h, s) { dial(g, w, h, 'KNOTS', [0, 30, 60, 90, 120, 150], 150, 300, s.speed * 1.944, 180); },
+  alt(g, w, h, s) { const f = Math.max(0, s.alt * 3.281); dial(g, w, h, 'ALT', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 10, 360, f % 1000 / 100, 0, f % 10000 / 1000); text(g, Math.round(f), w / 2, h * .72, W, 24); },
+  vsi(g, w, h, s) { dial(g, w, h, 'FT/MIN x1000', [-2, -1, 0, 1, 2], 2, 320, clamp(s.vs * .19685, -2, 2), -90, null, -2); },
   p51,
 };
+function radio(g, w, h, rows) { g.fillStyle = '#0c7a45'; g.fillRect(0, 0, w, h); const k = h / rows.length; rows.forEach(([a, b, c, d], i) => { const y = k * (i + .5), s = Math.min(30, k * .55); text(g, a, 10, y, '#eafff2', s, 'left'); if (b) text(g, b, w * .28, y, '#eafff2', s, 'left'); if (c) text(g, c, w * .60, y, '#eafff2', s, 'left'); if (d) text(g, d, w - 10, y, '#eafff2', s, 'right'); }); }
+// Round instrument: values L spread over `sweep` degrees from `low` to `top`; rest is where the middle of the scale points.
+function dial(g, w, h, name, L, top, sweep, v, rest = null, small = null, low = 0) {
+  const cx = w / 2, cy = h / 2, r = w * .47, a0 = sweep === 360 ? 0 : (rest ?? 180) - sweep / 2, at = q => (a0 + (q - low) / (top - low) * sweep) * DEG;
+  g.fillStyle = '#0a0b0b'; g.fillRect(0, 0, w, h); g.fillStyle = '#030404'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.strokeStyle = '#4a4f50'; g.lineWidth = 4; g.stroke();
+  const n = (L.length - (sweep === 360 ? 0 : 1)) * 5; for (let i = 0; i <= n; i++) { const q = at(low + (top - low) * i / n), S = Math.sin(q), K = -Math.cos(q), b = i % 5 ? .88 : .80; line(g, cx + S * r * b, cy + K * r * b, cx + S * r * .96, cy + K * r * .96, W, i % 5 ? 2 : 4); }
+  for (const q of L) text(g, Math.abs(q), cx + Math.sin(at(q)) * r * .62, cy - Math.cos(at(q)) * r * .62, W, 26); text(g, name, cx, cy - r * .26, '#aab4b0', 14);
+  const hand = (q, len, wd) => line(g, cx - Math.sin(q) * r * .15, cy + Math.cos(q) * r * .15, cx + Math.sin(q) * r * len, cy - Math.cos(q) * r * len, '#fff', wd);
+  if (small != null) hand(at(small), .5, 9); hand(at(clamp(v, low, top)), .84, 5); g.fillStyle = '#222'; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
+}
 
 
 // --- P-51D instrument panel. Positions in metres from the panel centre, as in build_cockpits.py.
@@ -119,7 +143,7 @@ export class Cockpit {
     });
     for (const k in n) if (k.startsWith('scr_')) {
       const page = k.slice(4).replace('map2', 'map'), o = n[k], c = document.createElement('canvas'); const b = new THREE.Box3().setFromObject(o.isMesh ? o : o.children[0]);
-      if (page === 'p51') { c.width = 960; c.height = 616; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > 200 && c.height < 500)) c.height = 320; }
+      if (page === 'p51') { c.width = 960; c.height = 616; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > (type === 'as350' ? 60 : 200) && c.height < 500)) c.height = 320; }
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
       // glass displays glow by themselves; painted gauges are lit by the sun like the rest of the panel
       const mat = page === 'p51' ? new THREE.MeshStandardMaterial({ map: tex, roughness: .55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
