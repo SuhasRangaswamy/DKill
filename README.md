@@ -189,7 +189,7 @@ move with your inputs.
 | UH-1Y Venom | Right seat, side by side with the copilot | Two large displays per pilot, standby horizon and altimeter, keypad, centre and overhead consoles |
 | AS350 Écureuil | Right seat | Wide black panel under a curved hood: large map, two engine displays, round dials and two flight displays; radio console, breaker panel and green windows in the roof, view down past the pedals |
 | P-51D Mustang | Single seat under the bubble canopy | Black panel with working dials, K-14 gunsight, throttle quadrant on the left, long nose and wings outside |
-| A-10 Thunderbolt II | Single seat, high under the bubble canopy | Two large displays (map and stores), horizon and compass between them, round dials, engine display, head-up display, thick side consoles |
+| A-10 Thunderbolt II | Single seat, high under the bubble canopy | Thick bolted canopy frame, head-up display between a G meter and a compass, three striped fire handles, large attitude ball, warning scope, round dials, moving map on the right |
 
 The interiors are modelled in Blender by the scripts in `assets/src/cockpits/`. The layouts are simplified, and follow published descriptions and photos:
 [US Navy fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2160217),

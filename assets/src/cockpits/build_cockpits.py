@@ -657,58 +657,131 @@ def mustang():
     return [], (X(4.27), 0, .775), (1, 0, -.12)
 
 
+def words(t, x, y, h, c, z=.002):
+    """Raised lettering, centred on x, y of the current plane."""
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body, cu.size, cu.align_x, cu.align_y, cu.offset, cu.resolution_u = t, h, 'CENTER', 'CENTER', .012 * h, 2
+    o = bpy.data.objects.new('t', cu); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update(); me = o.to_mesh()
+    for q in me.polygons:
+        P.raw([(x + me.vertices[k].co.x, y + me.vertices[k].co.y, z) for k in q.vertices], [tuple(range(len(q.vertices)))], c)
+    bpy.data.objects.remove(o)
+
+
+def pull(x, y, t, w=.112, h=.034):
+    """Fire handle: pale plate in a yellow and black striped frame."""
+    P.box((w, h, .014), (x, y, .010), 0xd9b51e, bevel=.002); n = 13
+    for i in range(n):
+        q = x - w / 2 + (i + .5) * w / n
+        for v in (-1, 1):
+            a, b, d = w / n * .28, y + v * h / 2, h * .20
+            P.raw([(q - a - d * .4, b - v * d, .0176), (q + a - d * .4, b - v * d, .0176), (q + a + d * .4, b, .0176), (q - a + d * .4, b, .0176)], [(0, 1, 2, 3) if v < 0 else (3, 2, 1, 0)], 0x0b0b0b)
+    P.box((w * .90, h * .58, .004), (x, y, .0175), 0xb4b5b0, bevel=.001); words(f'FIRE({t})PULL', x, y, .0135, 0x222222, .0200)
+
+
 def a10():
-    # A-10C: two big displays, round instruments between them, engine gauges on the right, head-up display, thick side consoles
+    # After pictures of the A-10A/C cockpit: a thick bolted canopy frame, sight between two instruments, three fire handles, round dials, one display on the right
     X = lambda s: 7.85 - s
-    LIN, PAN_, CON = 0x4a5156, 0x24282b, 0x1c1f21
-    P.box((2.2, .90, .03), (X(3.95), 0, -.33), 0x2b2f31); P.box((.04, .92, .84), (X(4.99), 0, .06), LIN)
+    LIN, PAN_, CON, FR, BLK_ = 0x43484a, 0x26292a, 0x1c1f20, 0x101213, 0x0a0b0b
+    P.box((2.2, .92, .03), (X(3.95), 0, -.33), 0x2b2f31); P.box((.04, .94, .84), (X(4.99), 0, .06), LIN)
     for sg in (1, -1):
-        P.loft([[Vector((X(s), sg * (.485 - .02 * abs(z - .1)), z)) for z in (-.34, -.1, .15, .34, .42)] for s in (2.95, 3.4, 4.0, 4.5, 5.0)], LIN, close=False)
-        P.box((1.95, .07, .035), (X(4.0), sg * .475, .435), 0x383e42, (0, -.045, 0), .012)
-        for s in (3.6, 4.1, 4.6):
-            P.box((.02, .02, .74), (X(s), sg * .475, .03), 0x3b4145)
-        P.box((1.35, .20, .36), (X(4.22), sg * .375, .0), CON, bevel=.015)                             # side consoles
-        on(plane((X(3.80), sg * .375, .181), (0, -1, 0), (1, 0, 0)))
+        P.loft([[Vector((X(s), sg * (.500 - .02 * abs(z - .1)), z)) for z in (-.34, -.1, .15, .34, .47)] for s in (2.95, 3.4, 4.0, 4.5, 5.0)], LIN, close=False)
+        P.box((1.70, .07, .04), (X(4.20), sg * .487, .485), 0x1d2022, (0, -.06, 0), .012)
+        P.box((1.35, .20, .36), (X(4.22), sg * .385, .0), CON, bevel=.015)
+        on(plane((X(3.80), sg * .385, .181), (0, -1, 0), (1, 0, 0)))
         label('cdu' if sg < 0 else 'radio', .17, .12 if sg < 0 else .08); controls(.17, .10, 4, 2, 'tk')
-        on(plane((X(4.12), sg * .375, .181), (0, -1, 0), (1, 0, 0)))
+        on(plane((X(4.12), sg * .385, .181), (0, -1, 0), (1, 0, 0)))
         P.box((.18, .24, .006), (0, 0, -.001), PAN_, bevel=.002); controls(.16, .20, 4, 4, 'ttk')
-        on(plane((X(4.42), sg * .375, .181), (0, -1, 0), (1, 0, 0)))
+        on(plane((X(4.42), sg * .385, .181), (0, -1, 0), (1, 0, 0)))
         P.box((.18, .22, .006), (0, 0, -.001), PAN_, bevel=.002); controls(.16, .18, 3, 3, 'tkk'); guard(.05, .08)
         on(None)
+    # canopy frame: broad black band, bolts along its rear edge
+    half = [(.520, .38), (.500, .56), (.462, .76), (.400, .94), (.300, 1.085), (.185, 1.158), (0, 1.182)]
+    out = half + [(-y, z) for y, z in half[-2::-1]]
+    def inset(k):
+        r = []
+        for i, (y, z) in enumerate(out):
+            a, b = Vector(out[max(0, i - 1)]), Vector(out[min(len(out) - 1, i + 1)]); t = (b - a).normalized(); r.append((y - t.y * k, z + t.x * k))
+        return r
+    w0, w1 = inset(.030), inset(.088)
+    P.loft([[Vector((X(s), y, z)) for y, z in ring] for s, ring in ((3.34, out), (3.42, out), (3.425, w0), (3.40, w1), (3.30, w1), (3.29, w0), (3.34, out))], BLK_, close=False)
+    m_ = inset(.014)
+    for i in range(27):
+        q = (i + .5) / 27 * (len(m_) - 1); k = int(q); f = q - k; y, z = (m_[k][0] + (m_[k + 1][0] - m_[k][0]) * f, m_[k][1] + (m_[k + 1][1] - m_[k][1]) * f)
+        P.cyl((X(3.420), y, z), (X(3.428), y, z), .0135, 0x33383a, .011, 12); P.box((.002, .013, .003), (X(3.4285), y, z), 0x111313, (i * .7, 0, 0))
+    P.box((.012, .10, .014), (X(3.408), -.02, 1.135), 0x6d7173, bevel=.003)
     # instrument panel
-    M = plane((X(3.36), 0, .275), (0, -1, 0), (.12, 0, 1))
-    on(M)
-    out = [(-.40, .14), (-.33, .205), (.33, .205), (.40, .14), (.40, -.12), (.33, -.215), (.14, -.215), (.10, -.30), (-.10, -.30), (-.14, -.215), (-.33, -.215), (-.40, -.12)]
-    n = len(out)
-    P.raw([(x, y, z) for z in (0, -.05) for x, y in out], [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], PAN_)
-    screen('map', .150, .150, -.255, .030, .022, 5); screen('weapons', .150, .150, .150, .030, .022, 5)
-    screen('horizon', .098, .098, -.040, .085, .010, 0); screen('hsi', .098, .098, -.040, -.038, .010, 0)
-    screen('asi', .064, .064, -.130, -.125, .008, 0); screen('alt', .064, .064, .050, -.125, .008, 0); screen('vsi', .064, .064, -.040, -.150, .008, 0)
-    screen('engine', .098, .150, .315, .030, .010, 0)
-    P.box((.30, .030, .004), (.0, .172, .002), 0x15181a, bevel=.002)
-    for i in range(10):
-        P.box((.020, .013, .004), (-.125 + i * .028, .172, .006), (0x9c2a1c, 0xb98a1e, 0x3a4144, 0x2f5a3c)[i % 4], bevel=.001)
-    for i in range(6):
-        toggle(-.33 + i * .030, -.125); toggle(.18 + i * .030, -.125)
-    for i in range(3):
-        knob(-.32 + i * .05, -.175, 0, .011, .016); knob(.20 + i * .05, -.175, 0, .011, .016)
-    P.cyl((-.355, -.06, 0), (-.355, -.06, .05), .008, 0x9aa0a2, n=10); P.cyl((-.355, -.06, .05), (-.355, -.06, .072), .022, 0xd8d8d2, n=20)      # landing gear lever
-    on(plane((X(3.32), 0, -.10), (0, -1, 0), (.10, 0, 1)))
-    P.box((.20, .24, .02), (0, 0, -.012), PAN_, bevel=.004); label('pedestal', .16, .20); controls(.14, .18, 3, 4, 'tk')
+    M = plane((X(3.36), 0, .235), (0, -1, 0), (.10, 0, 1)); on(M)
+    o2 = [(-.445, .10), (-.40, .20), (.40, .20), (.445, .10), (.445, -.16), (.36, -.27), (.20, -.27), (.16, -.38), (-.16, -.38), (-.20, -.27), (-.36, -.27), (-.445, -.16)]; n = len(o2)
+    P.raw([(x, y, z) for z in (0, -.05) for x, y in o2], [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], 0x181b1c)
+    def inst(name, x, y, d, f=1.0, screws=True):
+        w = d + .022; P.box((w, w * f, .012), (x, y, .004), 0x2e3233, bevel=.004)
+        P.cyl((x, y, .008), (x, y, .014), d * .52, 0x15181a, d * .50, 30, False)
+        if screws:
+            for a in (-1, 1):
+                for b in (-1, 1):
+                    P.cyl((x + a * (w / 2 - .008), y + b * (w * f / 2 - .008), .009), (x + a * (w / 2 - .008), y + b * (w * f / 2 - .008), .012), .0052, 0x85898a, .0042, 8)
+        m = Mesh('scr_' + name, SCREEN); m.T = M; m.quad((x - d / 2, y - d * f / 2, .0125), (d, 0, 0), (0, d * f, 0), (0, 0, 1, 1)); nodes.append(m.done(normals=False))
+    inst('rwr', -.150, .062, .092); inst('a10asi', -.150, -.055, .092); inst('adi', 0, -.045, .150); inst('hsi', 0, -.235, .140)
+    inst('vvi', .142, .062, .092); inst('a10alt', .142, -.055, .092)
+    inst('horizon', -.243, .020, .062); inst('clock', -.243, -.070, .062); inst('flaps', -.333, -.070, .062); inst('aoa', -.333, -.150, .062); inst('hyd', -.243, -.150, .062)
+    screen('map', .142, .188, .285, -.055, .021, 5)
+    screen('weapons', .150, .105, -.135, -.235, .010, 0); screen('eng4', .105, .105, .142, -.205, .010, 0)
+    # caution keys above the horizon ball
+    P.box((.176, .078, .012), (0, .088, .003), 0x303435, bevel=.003)
+    for k in range(5):
+        for q in (0, 1):
+            x, y = -.066 + k * .027, .105 - q * .034
+            P.box((.022, .022, .010), (x, y, .012), 0xa6a8a4 if (k + q) % 3 else 0x3d4143, bevel=.002); P.box((.014, .004, .001), (x, y, .0175), 0x202324)
+    knob(.074, .105, .009, .009, .010); knob(.074, .071, .009, .009, .010)
+    for x in (-.150, .142):
+        P.box((.070, .018, .008), (x, .134, .004), 0x4a4f4c, bevel=.002); P.box((.058, .008, .002), (x, .134, .009), 0x101213)
+    # sight and weapons switches on the left
+    P.box((.112, .090, .010), (-.345, .030, .002), 0x1a1d1e, bevel=.003)
+    for x, y, d, t in ((-.325, .055, .015, 'DLVRY'), (-.345, .008, .021, 'MODE')):
+        P.cyl((x, y, .006), (x, y, .010), d * 1.35, 0x8f9391, n=24); P.cyl((x, y, .010), (x, y, .020), d, 0x33383a, d * .9, 20); P.box((d * 1.5, d * .35, .010), (x, y, .023), 0xa9adab, (0, 0, .8), .001); words(t, x, y + d + .010, .008, 0xc9cdc8, .0078)
+    words('HUD', -.385, -.006, .012, 0xc9cdc8, .0078); toggle(-.385, .030, .006); toggle(-.300, .012, .006)
+    P.box((.050, .016, .006), (-.243, .078, .004), 0x6d6a4c, bevel=.002)
+    pull(.255, .085, 'R')
+    P.cyl((-.405, -.03, 0), (-.405, -.03, .05), .008, 0x9aa0a2, n=10); P.cyl((-.405, -.03, .05), (-.405, -.03, .072), .020, 0xd8d8d2, n=20)      # landing gear lever
+    for i in range(4):
+        toggle(.225 + i * .032, -.215); knob(-.33 + i * .03, -.225, 0, .008, .012)
+    # upper strip with the fire handles, between two angled wings
+    U_ = plane((X(3.375), 0, .455), (0, -1, 0), (.05, 0, 1)); on(U_)
+    P.box((.50, .070, .03), (0, 0, -.013), 0x1b1e1f, bevel=.004)
+    pull(-.178, .008, 'L'); pull(0, .008, 'APU'); pull(.178, .008, 'R')
+    for x in (-.089, .089):
+        P.box((.056, .058, .030), (x, .010, .010), 0x2b2f31, bevel=.004)
+    for sg in (1, -1):
+        on(plane((X(3.40), sg * .322, .435), (.28 * sg, -1, 0), (.05, 0, 1)))
+        pts = [(-.088, -.036), (.088, -.036), (.088, .042), (-.02, .036), (-.088, -.005)] if sg > 0 else [(-.088, -.036), (.088, -.036), (.088, -.005), (.02, .036), (-.088, .042)]
+        P.raw([(x, y, z) for z in (.004, -.03) for x, y in pts], [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)] + [(i, (i + 1) % 5, 5 + (i + 1) % 5, 5 + i) for i in range(5)], 0x15191b)
+        if sg > 0:
+            P.cyl((.045, .002, .004), (.045, .002, .018), .024, 0xc3c7c4, .021, 28, False); P.cyl((.045, .002, .004), (.045, .002, .012), .013, 0xa8221a, .011, 20)
+            for k, t in enumerate(('EXT', 'STORES', 'JETT')):
+                words(t, -.022, .012 - k * .013, .0105, 0xb9bdb8, .0052)
+        else:
+            P.cyl((-.030, .002, .004), (-.030, .002, .010), .013, 0x7d8280, n=16); P.box((.030, .012, .016), (-.018, .006, .014), 0xc8564c, (0, 0, .5), .003)
+            for k, t in enumerate(('FIRE', 'EXTING', 'DISCH')):
+                words(t, .030, .014 - k * .013, .0105, 0xb9bdb8, .0052)
     on(None)
-    # glare shield and head-up display
-    rr_ = [[Vector((X(s), w * q, z - drop * abs(q) ** 3)) for q in [-1 + 2 * i / 14 for i in range(15)]] for s, w, z, drop in ((3.40, .425, .505, .10), (3.37, .425, .522, .10), (3.12, .41, .530, .10), (2.86, .36, .520, .08))]
-    P.loft(rr_, 0x141617, close=False)
-    P.box((.24, .17, .11), (X(3.19), 0, .56), 0x1a1d1f, bevel=.02); P.box((.02, .15, .085), (X(3.32), 0, .565), 0x24282a, bevel=.006)
-    on(plane((X(3.331), 0, .565), (0, -1, 0), (0, 0, 1))); controls(.12, .06, 5, 3, 'k'); on(None)
+    # padded edge of the glare shield, sweeping round and down to the sides
+    for sg in (1, -1):
+        P.tube([(X(3.36), sg * .255, .512), (X(3.38), sg * .345, .497), (X(3.41), sg * .425, .455), (X(3.47), sg * .462, .365), (X(3.56), sg * .472, .20), (X(3.66), sg * .472, .02)], [.022, .026, .030, .032, .030, .026], 0x1c1f20, 12, flat=.75)
+    top = [[Vector((X(s), w * q, z - drop * abs(q) ** 3)) for q in [-1 + 2 * i / 14 for i in range(15)]] for s, w, z, drop in ((3.375, .40, .492, .05), (3.33, .42, .512, .08), (3.12, .41, .520, .12), (2.80, .34, .470, .08))]
+    P.loft(top, 0x141617, close=False)
+    # sight: two black side plates with arms up to the canopy frame, an instrument on each, glass between
     for s in (1, -1):
-        P.tube([(X(3.24), s * .092, .56), (X(3.20), s * .098, .68), (X(3.12), s * .098, .815)], .008, 0x2a2e30, 8)
-    gl = Mesh('sightglass', GLASSM)
-    for q0, q1, z0, z1 in ((3.26, 3.13, .625, .815), (3.20, 3.08, .625, .79)):
-        gl.raw([(X(q0), .092, z0), (X(q0), -.092, z0), (X(q1), -.092, z1), (X(q1), .092, z1)], [(0, 1, 2, 3)])
-    nodes.append(gl.done(normals=False))
-    P.tube([(X(3.13), .092, .815), (X(3.13), -.092, .815)], .003, 0x2a2e30, 6)
-    P.box((.05, .07, .06), (X(3.16), .0, 1.30), 0x141617, bevel=.012)                                             # compass under the bow
+        P.loft([[Vector((X(3.300 + d), s * (.128 + e), z)) for d, e in ((0, 0), (0, .016), (-.075, .016), (-.075, 0))] for z in (.50, .70, .88, 1.03)], FR, cap0=True, cap1=True)
+        P.loft([[Vector((X(3.315 + d), s * (y + e), z)) for d, e in ((0, 0), (0, w), (-.035, w), (-.035, 0))] for z, y, w in ((.86, .134, .070), (.965, .134, .074), (1.010, .146, .060), (1.070, .180, .038), (1.112, .200, .034))], FR, cap0=True, cap1=True)
+        P.box((.060, .080, .060), (X(3.285), s * .182, .825), 0x1c2022, bevel=.006)
+        q = plane((X(3.318), s * .176, .922), (0, -1, 0), (.03, 0, 1)); on(q); P.box((.088, .088, .030), (0, 0, -.010), 0x15191a, bevel=.006)
+        P.cyl((0, 0, .005), (0, 0, .011), .039, 0x2e3335, .037, 28, False); m = Mesh('scr_' + ('gmeter' if s > 0 else 'whisky'), SCREEN); m.T = q; m.quad((-.036, -.036, .0075), (.072, 0, 0), (0, .072, 0), (0, 0, 1, 1)); nodes.append(m.done(normals=False))
+        if s > 0:
+            P.cyl((-.034, -.036, .005), (-.034, -.036, .018), .008, 0xc9cdca, .007, 14)
+        on(None)
+    P.box((.012, .256, .012), (X(3.262), 0, 1.033), BLK_, bevel=.002)
+    P.box((.14, .20, .06), (X(3.24), 0, .525), 0x15181a, bevel=.012)
+    gl = Mesh('sightglass', GLASSM); gl.raw([(X(3.262), .128, .55), (X(3.262), -.128, .55), (X(3.262), -.128, 1.03), (X(3.262), .128, 1.03)], [(0, 1, 2, 3)]); nodes.append(gl.done(normals=False))
+    m = Mesh('scr_hud', SCREEN); m.quad((X(3.265), .125, .60), (0, -.25, 0), (0, 0, .43), (0, 0, 1, 1)); nodes.append(m.done(normals=False))
     # stick, throttles, pedals
     def stick(m):
         m.tube([(0, 0, 0), (0, 0, .16), (-.02, 0, .24)], [.024, .021, .019], 0x2b2f31, 12); m.tube([(-.02, 0, .23), (-.035, 0, .29), (-.03, 0, .34), (-.012, 0, .385)], [.020, .025, .024, .030], 0x101213, 14)

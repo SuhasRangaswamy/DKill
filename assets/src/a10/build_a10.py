@@ -3,8 +3,8 @@
     blender --background --factory-startup --python assets/src/a10/build_a10.py -- assets/models/a10.glb [PICTURE_FOLDER]
 
 Metres. x forward, y left, z up; the origin is the centre of gravity, s = metres behind the gun muzzles. Real sizes: span 17.53 m,
-length 16.26 m, wheel track 5.25 m, tailplane 5.74 m. Shapes after photographs: seven-barrel gun, bubble canopy, straight wing with
-drooped tips, wheels half showing from their pods, two fans high on the back, twin fins.
+length 16.26 m, wheel track 5.25 m, tailplane 5.74 m. Shapes after photographs and pictures: seven-barrel gun, sloping nose, angular
+windscreen, straight wing with drooped tips, long legs from pods under the wing, two fans high on the back, twin fins.
 Nodes: body, tub (hidden in the cockpit view), gun, fan_L, fan_R, gear_L, gear_R, gear_T (nose), flap_*, brk_* (split ailerons), stores.
 """
 import math
@@ -27,15 +27,16 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 PAINT, PARTS, METAL = material('paint', .55, .05), material('parts', .65, 0), material('metal', .32, .75)
 GLASS = material('canopy_glass', .04, 0, vcol=False, alpha=.26, color=(.10, .13, .13, 1))
-TOP, LOW, DGREY, LINE, BLK, DARK, WHITE, RED, GUNM, ALU = 0x7f8a8e, 0x99a3a6, 0x565d61, 0x70797c, 0x0c0d0e, 0x1c1f21, 0xe9e9e4, 0xa3161a, 0x3b3f42, 0x9da3a6
+TOP, LOW, DGREY, LINE, BLK, DARK, WHITE, RED, GUNM, ALU = 0x7e8182, 0x979a9b, 0x565d61, 0x70797c, 0x0c0d0e, 0x1c1f21, 0xe9e9e4, 0xa3161a, 0x3b3f42, 0x9da3a6
 CG = 7.85
 X = lambda s: CG - s
-GROUND = -2.05
+GROUND = -2.36
+LOADED = False                                              # True hangs bombs, missiles and pods under the wings
 
 # --- fuselage: s, half width, bottom, top, squareness
-ST = [(.40, .05, -.42, -.30, 2), (.43, .19, -.57, -.15, 2.1), (.54, .335, -.70, -.02, 2.2), (.80, .455, -.80, .095, 2.35), (1.2, .54, -.865, .20, 2.5), (1.8, .605, -.90, .31, 2.7), (2.5, .645, -.91, .41, 2.9), (3.2, .66, -.91, .50, 3),
-      (4.2, .665, -.91, .60, 3), (5.2, .665, -.91, .68, 3), (6.5, .665, -.90, .70, 3), (8, .66, -.88, .70, 3), (9.2, .65, -.84, .70, 3), (10.2, .62, -.72, .69, 2.9), (11.2, .56, -.54, .67, 2.8), (12.2, .49, -.36, .63, 2.6),
-      (13.2, .42, -.20, .585, 2.5), (14.2, .36, -.06, .54, 2.4), (15.2, .28, .06, .48, 2.3), (15.9, .19, .14, .42, 2.2), (16.22, .07, .23, .34, 2)]
+ST = [(.42, .05, -.42, -.27, 2), (.45, .17, -.55, -.16, 2.1), (.56, .30, -.67, -.055, 2.2), (.80, .415, -.78, .025, 2.3), (1.2, .505, -.86, .125, 2.45), (1.8, .59, -.92, .265, 2.7), (2.5, .645, -.945, .43, 3), (3.2, .665, -.95, .56, 3.2),
+      (4.2, .67, -.95, .68, 3.3), (5.2, .67, -.95, .775, 3.3), (6.5, .67, -.94, .82, 3.3), (8, .665, -.91, .81, 3.2), (9.2, .65, -.85, .78, 3.1), (10.2, .62, -.72, .745, 2.9), (11.2, .56, -.54, .70, 2.8), (12.2, .49, -.36, .645, 2.6),
+      (13.2, .42, -.20, .59, 2.5), (14.2, .36, -.06, .54, 2.4), (15.2, .28, .06, .48, 2.3), (15.9, .19, .14, .42, 2.2), (16.22, .07, .23, .34, 2)]
 N = 64
 
 
@@ -73,12 +74,13 @@ t_ = body.bm.copy()
 bmesh.ops.recalc_face_normals(t_, faces=list(t_.faces))
 HULL = BVHTree.FromBMesh(t_)
 # opening for the cockpit, between fixed columns of the loft so that its edge is smooth
-SILL = math.radians(45)
+SA = [(2.66, 72), (2.82, 62), (3.08, 51), (3.34, 45), (5.1, 45), (5.46, 50)]                                       # where the canopy sits on the body
+sill = lambda s: math.radians(at(SA, s)[1])
 gone = []
 for f in body.bm.faces:
     c = f.calc_center_median()
     s = CG - c.x
-    if 2.72 < s < 5.02 and c.z > .3 and all(v.co.y ** 2 <= (hull_pt(at(ST, CG - v.co.x), SILL).y + .012) ** 2 for v in f.verts):
+    if 2.66 < s < 5.45 and c.z > .3 and all(v.co.y ** 2 <= (hull_pt(at(ST, CG - v.co.x), sill(CG - v.co.x)).y + .012) ** 2 for v in f.verts):
         gone.append(f)
 bmesh.ops.delete(body.bm, geom=gone, context='FACES')
 
@@ -128,6 +130,11 @@ for sg, L in ((1, 'L'), (-1, 'R')):
         move[nme] = (m, wing_at(sg * y0, HF, d if 'flap' in nme else 0), wing_at(sg * y1, HF, d if 'flap' in nme else 0), sg)
     wings.loft([[wing_at(sg * y, f, 1) for f in (1, .9, HF)] + [wing_at(sg * y, f, -1) for f in (HF, .9, 1)] for y in (.30, .71)], TOP, cap1=True)
 wings.bm.normal_update()
+slat = Mesh('slat', PAINT, 40)
+for sg in (1, -1):
+    slat.loft([[wing_at(sg * y, f, 1) + Vector((.055, 0, .012)) for f in (.16, .10, .05, .02, .004)] + [wing_at(sg * y, f, -1) + Vector((.055, 0, -.004)) for f in (.004, .03, .07)] for y in (.72, 1.2, 1.7, 2.26)], LOW, cap0=True, cap1=True)
+    wings.loft([[Vector((X(6.16 + 2.9 * f), sg * (.60 + .42 * t), wing_at(sg * 1.1, f * .95, 1).z - .006 * t + .20 * (1 - t) ** 2.2 * math.sin(math.pi * min(1, f * 1.05)) ** .7)) for f in [k / 16 for k in range(17)]] for t in [k / 8 for k in range(9)]], TOP, close=False)
+wings.bm.normal_update()
 WTREE = BVHTree.FromBMesh(wings.bm)
 
 # --- tail: tailplane between two fins
@@ -135,7 +142,7 @@ tail = Mesh('tail', PAINT, 40)
 sym = lambda f, t: 5 * t * (.2969 * math.sqrt(f) - .126 * f - .3516 * f ** 2 + .2843 * f ** 3 - .1036 * f ** 4)
 fs = fr(0, 1, 12)
 tail.loft([[Vector((X(13.62 + 1.92 * f), y, .28 + sym(f, .11) * 1.92)) for f in fs[::-1]] + [Vector((X(13.62 + 1.92 * f), y, .28 - sym(f, .11) * 1.92)) for f in fs[1:]] for y in [-2.76 + 5.52 * i / 14 for i in range(15)]], TOP)
-FIN = [(-.36, 13.95, 15.05), (-.33, 13.78, 15.28), (-.22, 13.60, 15.52), (0, 13.44, 15.70), (.28, 13.40, 15.78), (.8, 13.50, 15.76), (1.4, 13.66, 15.71), (2.0, 13.82, 15.66), (2.30, 13.90, 15.62), (2.40, 13.96, 15.56), (2.43, 14.06, 15.44)]
+FIN = [(-.52, 14.05, 15.02), (-.48, 13.86, 15.26), (-.36, 13.66, 15.50), (-.1, 13.48, 15.68), (.28, 13.44, 15.76), (.8, 13.56, 15.74), (1.4, 13.74, 15.69), (2.0, 13.93, 15.64), (2.40, 14.06, 15.60), (2.50, 14.12, 15.54), (2.53, 14.22, 15.42)]
 for sg in (1, -1):
     tail.loft([[Vector((X(l + (t - l) * f), sg * 2.80 + sym(f, .085) * (t - l), z)) for f in fs[::-1]] + [Vector((X(l + (t - l) * f), sg * 2.80 - sym(f, .085) * (t - l), z)) for f in fs[1:]] for z, l, t in FIN], TOP, cap0=True, cap1=True)
 tail.bm.normal_update()
@@ -154,18 +161,18 @@ def turn(m, prof, y, z, c, up=0.0, cap=False):
 fans = {}
 for sg, L in ((1, 'L'), (-1, 'R')):
     y = sg * EY
-    turn(nac, dense([(8.78, .625), (8.725, .640), (8.72, .665), (8.76, .695), (8.95, .74), (9.4, .775), (10.0, .785), (10.6, .765), (11.1, .715), (11.5, .645), (11.62, .615)], 3), y, EZ, TOP, .09)
-    turn(inner, [(8.78, .625), (8.9, .607), (9.2, .60), (9.66, .60)], y, EZ, 0x34393b); turn(inner, [(11.62, .612), (11.55, .60), (11.1, .60), (11.05, .40)], y, EZ, 0x15110f, .09)
+    turn(nac, dense([(8.78, .625), (8.725, .640), (8.72, .665), (8.76, .70), (8.95, .755), (9.4, .80), (10.0, .815), (10.6, .79), (11.1, .73), (11.5, .65), (11.62, .615)], 3), y, EZ, TOP, .09)
+    turn(inner, [(8.78, .625), (8.9, .607), (9.2, .60), (9.36, .60)], y, EZ, 0x6f7476); turn(inner, [(11.62, .612), (11.55, .60), (11.1, .60), (11.05, .40)], y, EZ, 0x15110f, .09)
     turn(metal, dense([(11.05, .44), (11.6, .42), (12.0, .35), (12.22, .30)], 3), y, EZ, 0x6b5f52, .09); turn(inner, [(12.22, .295), (12.0, .29), (11.6, .27), (11.58, .05)], y, EZ, 0x0a0807, .09); turn(metal, [(11.7, .20), (12.1, .16), (12.5, .03)], y, EZ, 0x5c5046, .09, True)
     f = fans[L] = Mesh('fan_' + L, METAL, 40)
     f.cyl((-.10, 0, 0), (-.12, 0, 0), .595, 0x070809, n=36)
     for i in range(24):
         t0 = math.tau * i / 24
-        for r0, r1, w0, w1 in ((.17, .39, .035, .05), (.39, .592, .05, .065)):
+        for r0, r1, w0, w1 in ((.20, .39, .030, .046), (.39, .592, .046, .062)):
             q = [(x, r * math.cos(t0 + u), r * math.sin(t0 + u)) for r, w in ((r0, w0), (r1, w1)) for x, u in ((.02, -w / r), (-.07, w / r))]
-            f.raw([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], 0x54595c)
-    f.loft([[Vector((x, r * math.cos(math.tau * i / 24), r * math.sin(math.tau * i / 24))) for i in range(24)] for x, r in ((-.05, .185), (.06, .165), (.17, .115), (.25, .05), (.27, .01))], 0x2b2e30, cap1=True)
-    f.raw([(.175, .03, .10), (.255, .0, .035), (.175, -.03, .11)], [(0, 1, 2)], 0xd8d8d2)
+            f.raw([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], 0x55432f)
+    f.loft([[Vector((x, r * math.cos(math.tau * i / 24), r * math.sin(math.tau * i / 24))) for i in range(24)] for x, r in ((-.05, .225), (.06, .21), (.18, .155), (.27, .075), (.30, .012))], 0x8b8e8d, cap1=True)
+    f.raw([(.185, .03, .150), (.27, .0, .078), (.185, -.03, .155)], [(0, 1, 2)], 0x2a2c2d)
     # strut between the back and the engine
     r = []
     for q in range(7):
@@ -176,14 +183,13 @@ for sg, L in ((1, 'L'), (-1, 'R')):
 # --- pods for the main wheels
 pods = Mesh('pods', PAINT, 40)
 PY, PZ = 2.62, -.90
-POD = [(5.42, .03, .03, .0), (5.46, .14, .15, .0), (5.62, .235, .25, .0), (5.95, .295, .33, .0), (6.5, .315, .365, 0), (7.4, .32, .37, 0), (8.2, .30, .34, .03), (8.9, .22, .25, .10), (9.4, .11, .13, .19), (9.62, .02, .03, .24)]
+POD = [(5.50, .05, .05, .0), (5.53, .17, .19, .0), (5.64, .255, .285, .0), (5.95, .305, .345, .0), (6.5, .315, .365, 0), (7.4, .32, .37, 0), (8.2, .30, .34, .03), (8.9, .22, .25, .10), (9.4, .11, .13, .19), (9.62, .02, .03, .24)]
 for sg in (1, -1):
     pods.loft([[Vector((X(s), sg * PY + w * math.copysign(abs(math.cos(t)) ** .8, math.cos(t)), PZ + dz + h * math.copysign(abs(math.sin(t)) ** .8, math.sin(t)))) for t in (math.tau * i / 32 for i in range(32))] for s, w, h, dz in dense(POD, 4)], TOP, cap0=True, cap1=True)
-    P.box((1.10, .30, .012), (X(6.72), sg * PY, PZ - .362), 0x0d0e0f)                                               # open wheel well
 
 # --- canopy
 glass, frame, tub = Mesh('canopy_glass', GLASS, 60), Mesh('frame', PAINT, 40), Mesh('tub', PARTS, 40)
-CAN = [(2.36, .02, 88), (2.50, .16, 82), (2.75, .43, 68), (3.05, .74, 54), (3.32, .87, 46), (3.7, .92, 44.5), (4.1, .87, 44.5), (4.5, .71, 44.5), (4.9, .47, 47), (5.25, .21, 58), (5.45, .02, 80)]      # s, height above the sill, sill angle
+CAN = [(2.30, .015, 88), (2.55, .20, 76), (2.82, .41, 62), (3.08, .605, 51), (3.34, .795, 45), (3.7, .875, 45), (4.15, .875, 45), (4.65, .76, 45), (5.1, .555, 46), (5.5, .32, 52), (5.8, .13, 64), (5.98, .02, 82)]      # s, height above the sill, sill angle
 M_ = 22
 
 
@@ -196,19 +202,18 @@ def arch(q):
 ARCH = [arch(q) for q in dense(CAN, 4)]
 glass.loft(ARCH, 0xffffff, close=False)
 GTREE = BVHTree.FromPolygons([p for r in ARCH for p in r], [(i * (M_ + 1) + k, i * (M_ + 1) + k + 1, (i + 1) * (M_ + 1) + k + 1, (i + 1) * (M_ + 1) + k) for i in range(len(ARCH) - 1) for k in range(M_)])
-bar = lambda pts, r, c=DGREY, fl=.45: frame.tube(pts, r, c, 8, flat=fl)
-frame.tube(arch((3.22, .85, 48)), .032, TOP, 8)
+frame.tube(arch((3.34, .80, 45)), .040, TOP, 8); frame.tube(arch((3.41, .815, 45)), .022, DGREY, 8)
 frame.tube([r[0] + Vector((0, .004, 0)) for r in ARCH], .032, TOP, 8); frame.tube([r[-1] - Vector((0, .004, 0)) for r in ARCH], .032, TOP, 8)
-for sg in (1, -1):                                       # posts of the flat front pane
+for sg in (1, -1):                                       # posts of the flat front pane, wide and straight
     pts = []
     for i in range(12):
         t = i / 11
-        s = 2.50 + .72 * t
-        h = GTREE.ray_cast(Vector((X(s), sg * (.13 + .13 * t), 3)), Vector((0, 0, -1)))[0]
+        s = 2.40 + .92 * t
+        h = GTREE.ray_cast(Vector((X(s), sg * (.10 + .15 * t), 3)), Vector((0, 0, -1)))[0]
         if h:
             pts.append(h)
-    frame.tube(pts, .022, TOP, 8)
-frame.tube(arch((4.95, .44, 48.5)), .03, TOP, 8)
+    frame.tube(pts, .034, TOP, 8)
+frame.tube(arch((5.08, .565, 46)), .026, TOP, 8)
 
 # --- inside: tub, seat and pilot
 tub.box((2.5, .92, .03), (X(3.95), 0, -.35), DARK)
@@ -255,14 +260,26 @@ for sg, L in ((1, 'L'), (-1, 'R')):
     m.cyl((x, sg * PY, PZ), (x, sg * PY, MZ + .24), .085, 0xd4d7d6, n=16); m.cyl((x, sg * PY, MZ + .30), (x, sg * PY, MZ + .02), .055, ALU, n=14)
     m.box((.12, .10, .16), (x, sg * (PY + .10), MZ + .05), 0xd4d7d6, bevel=.03); m.cyl((x, sg * (PY + .17), MZ), (x, sg * (PY - .08), MZ), .05, 0xd4d7d6, n=12)
     wheel(m, x, sg * (PY - .04), MZ, RW, .28)
+    m.tube([(x + .07, sg * PY, MZ + .52), (x + .25, sg * PY, MZ + .34), (x + .06, sg * PY, MZ + .10)], .024, 0xb9bdbc, 8)                       # torque links
+    m.cyl((x, sg * PY, MZ + .60), (x, sg * PY, MZ + .52), .11, 0xb9bdbc, n=16); m.tube([(x - .08, sg * (PY + .06), PZ), (x - .10, sg * (PY + .09), MZ + .3), (x - .05, sg * (PY + .12), MZ + .05)], .010, 0x1d1f20, 6)
+    for k in range(8):
+        t = math.tau * k / 8
+        m.cyl((x + .17 * math.cos(t), sg * (PY - .04) + sg * .125, MZ + .17 * math.sin(t)), (x + .17 * math.cos(t), sg * (PY - .04) + sg * .131, MZ + .17 * math.sin(t)), .032, 0x2b2e30, n=10)
     m.tube([(x - .06, sg * PY, PZ + .02), (x - .42, sg * PY, PZ - .05)], .03, 0xd4d7d6, 8)
 m = legs['gear_T'] = Mesh('gear_T', PARTS, 40)
 nx, ny = X(2.95), -.34
 m.cyl((nx, ny, -.70), (nx + .02, ny, NZ + .28), .07, 0xd4d7d6, n=16); m.cyl((nx + .02, ny, NZ + .32), (nx + .02, ny, NZ + .02), .045, ALU, n=14)
 m.box((.10, .05, .34), (nx + .02, ny + .13, NZ + .14), 0xd4d7d6, bevel=.02); m.box((.10, .05, .34), (nx + .02, ny - .13, NZ + .14), 0xd4d7d6, bevel=.02); m.box((.10, .28, .05), (nx + .02, ny, NZ + .31), 0xd4d7d6, bevel=.015)
 wheel(m, nx + .02, ny, NZ, .30, .20); m.cyl((nx + .10, ny, -1.05), (nx + .16, ny, -1.05), .085, 0xe9efe8, n=18); m.tube([(nx - .04, ny, -1.1), (nx - .5, ny, -.86)], .028, 0xd4d7d6, 8)
+m.tube([(nx + .08, ny, NZ + .62), (nx + .24, ny, NZ + .46), (nx + .07, ny, NZ + .32)], .020, 0xb9bdbc, 8); m.cyl((nx + .06, ny, -1.52), (nx + .15, ny, -1.52), .10, 0xffffff, n=20); m.cyl((nx + .02, ny, -1.52), (nx + .06, ny, -1.52), .07, 0x8d9296, .10, 20)
+doors = legs['doors'] = Mesh('doors', PARTS, 40)
+doors.box((.60, .34, .02), (nx + .42, ny, -.952), 0x0b0c0d)
 for e in (1, -1):
-    m.box((.75, .015, .30), (nx + .30, ny + e * .17, -.99), LOW, bevel=.004)
+    doors.box((.62, .02, .52), (nx + .42, ny + e * .20, -1.19), LOW, bevel=.006)
+doors.box((.03, .30, .62), (nx + .10, ny, -1.24), LOW, bevel=.01)                                                    # the big plate in front of the leg
+for sg in (1, -1):                                          # open front half of the pod: the wheel folds in here
+    rr = [[Vector((X(q[0]), sg * PY + (q[1] + .007) * math.copysign(abs(math.cos(t)) ** .8, math.cos(t)), PZ + q[3] + (q[2] + .007) * math.copysign(abs(math.sin(t)) ** .8, math.sin(t)))) for t in (math.pi * (1.06 + .88 * k / 14) for k in range(15))] for q in dense(POD, 4) if 5.53 <= q[0] <= 7.0]
+    doors.loft(rr, 0x050606, close=False)
 
 # --- loads under the wings
 W = Mesh('stores', PARTS, 40)
@@ -314,34 +331,45 @@ def rockets(y):
         W.cyl((x + 1.053, y + r_ * math.cos(t), z + r_ * math.sin(t)), (x + 1.056, y + r_ * math.cos(t), z + r_ * math.sin(t)), .025, 0x050505, n=10)
 
 
-for y in (1.72, -1.72, 3.55, -3.55):
-    bomb(y)
-for y in (4.6, -4.6):
-    maverick(y)
-rockets(5.65); rockets(-5.65)
-z, x = pylon(-6.95, 1.2, .22); z -= .17                      # jamming pod on the right
-W.box((2.6, .26, .30), (x, -6.95, z), 0x6c7560, bevel=.05); W.box((1.6, .20, .16), (x + .1, -6.95, z - .20), 0x6c7560, bevel=.04); W.ball((x + 1.28, -6.95, z), (.16, .12, .14), 0xb8b6a6, 14)
-z, x = pylon(6.95, 1.2, .20); W.box((.9, .52, .07), (x, 6.95, z - .02), LOW, bevel=.02)          # two Sidewinders on the left
-for e in (.27, -.27):
-    y = 6.95 + e
-    W.box((1.9, .06, .08), (x, y, z - .07), LOW, bevel=.015); W.cyl((x + 1.35, y, z - .18), (x - 1.45, y, z - .18), .064, 0xc9cdcd, n=14); W.ball((x + 1.36, y, z - .18), (.10, .062, .062), 0x15181a, 12)
-    fins(y, z - .18, x + .92, .06, .27, .22, .02, 0xc9cdcd); fins(y, z - .18, x - 1.45, .06, .30, .46, .24, 0xc9cdcd)
+if LOADED:
+    for y in (1.72, -1.72, 3.55, -3.55):
+        bomb(y)
+    for y in (4.6, -4.6):
+        maverick(y)
+    rockets(5.65); rockets(-5.65)
+else:
+    for y in (1.72, 3.55, 4.6, 5.65, 6.95):
+        for sg in (1, -1):
+            z, x = pylon(sg * y, 1.5 if y < 6 else 1.1, .34 if y < 6 else .20); W.box((1.0, .13, .05), (x, sg * y, z - .012), 0x2c3032, bevel=.012)
+            for e in (.3, -.3):
+                W.box((.05, .16, .07), (x + e, sg * y, z - .03), 0x1a1c1d, bevel=.01)
+    for y in (.0, .42, -.42):
+        W.box((1.5, .10, .16), (X(7.4), y, -1.00), LOW, bevel=.03)
+if LOADED:
+    z, x = pylon(-6.95, 1.2, .22); z -= .17                      # jamming pod on the right
+    W.box((2.6, .26, .30), (x, -6.95, z), 0x6c7560, bevel=.05); W.box((1.6, .20, .16), (x + .1, -6.95, z - .20), 0x6c7560, bevel=.04); W.ball((x + 1.28, -6.95, z), (.16, .12, .14), 0xb8b6a6, 14)
+    z, x = pylon(6.95, 1.2, .20); W.box((.9, .52, .07), (x, 6.95, z - .02), LOW, bevel=.02)          # two Sidewinders on the left
+    for e in (.27, -.27):
+        y = 6.95 + e
+        W.box((1.9, .06, .08), (x, y, z - .07), LOW, bevel=.015); W.cyl((x + 1.35, y, z - .18), (x - 1.45, y, z - .18), .064, 0xc9cdcd, n=14); W.ball((x + 1.36, y, z - .18), (.10, .062, .062), 0x15181a, 12)
+        fins(y, z - .18, x + .92, .06, .27, .22, .02, 0xc9cdcd); fins(y, z - .18, x - 1.45, .06, .30, .46, .24, 0xc9cdcd)
 
 # --- small parts
 side = lambda s, z, sg, off=.0: (lambda h: h[0] + h[1] * off)(HULL.ray_cast(Vector((X(s), sg * 3, z)), Vector((0, -sg, 0))))
 over = lambda s, y, off=0., tr=HULL: (lambda h: h[0] + h[1] * off)(tr.ray_cast(Vector((X(s), y, 4)), Vector((0, 0, -1))))
-P.box((.62, .22, .02), over(1.55, 0, .003), 0x15181a, (0, -.17, 0), .01); P.box((.16, .13, .03), over(1.78, 0, .006), BLK, (0, -.17, 0), .01)           # refuelling door ahead of the windscreen
+P.box((.10, .10, .02), over(1.92, 0, .006), BLK, (0, -.22, 0), .008)
 for s, h in ((5.9, .20), (7.2, .26), (12.6, .22)):
     q = over(s, 0); P.raw([(q.x + .12, .012, q.z - .02), (q.x - .14, .012, q.z - .02), (q.x - .16, .004, q.z + h), (q.x - .05, .004, q.z + h), (q.x + .12, -.012, q.z - .02), (q.x - .14, -.012, q.z - .02), (q.x - .16, -.004, q.z + h), (q.x - .05, -.004, q.z + h)], [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2)], DGREY)
 P.box((.55, .17, .05), over(8.4, 0, .01), DGREY, bevel=.02)
-P.box((.30, .05, .62), (X(3.95), -.50, -1.08), LOW, bevel=.015); P.cyl((X(3.62), -.50, -1.42), (X(4.32), -.50, -1.42), .085, LOW, n=16); P.ball((X(3.62), -.50, -1.42), (.07, .083, .083), 0x16181a, 14)     # laser spot tracker, right
+if LOADED:
+    P.box((.30, .05, .62), (X(3.95), -.50, -1.08), LOW, bevel=.015); P.cyl((X(3.62), -.50, -1.42), (X(4.32), -.50, -1.42), .085, LOW, n=16); P.ball((X(3.62), -.50, -1.42), (.07, .083, .083), 0x16181a, 14)     # laser spot tracker, right
 P.tube([over(2.2, .30), over(2.2, .30) + Vector((.02, 0, .10)), over(2.2, .30) + Vector((.24, 0, .13))], .012, ALU, 6)
 P.tube([wing_at(-8.0, .02, 0) + Vector((0, 0, 0)), wing_at(-8.0, .02, 0) + Vector((.65, 0, .0))], .014, ALU, 6)                                  # pitot tube on the right wing
 for y, c in ((8.74, 0xff2a18), (-8.74, 0x1fd060)):
     P.ball(wing_at(y, .3, 0) + Vector((0, math.copysign(.02, y), 0)), (.09, .03, .04), c, 10)
 for sg in (1, -1):
-    q = side(6.0, .15, sg, .02); P.box((.28, .02, .16), q, 0x1a1d1f, bevel=.01)                                    # cooling air vents
-    for s, z in ((1.18, -.12), (4.2, -.62)):
+    q = side(6.75, .50, sg, .02); P.box((.28, .02, .16), q, 0x1a1d1f, bevel=.01)                                    # cooling air vents
+    for s, z in ((2.62, -.30), (4.2, -.62)):
         q = side(s, z, sg); P.cyl(q - Vector((0, sg * .02, 0)), q + Vector((0, sg * .010, 0)), .055 if s < 2 else .03, 0x0d0e0f, n=16)
     P.box((.4, .01, .22), Vector((X(15.62), sg * 2.80, 1.2)), DGREY) if 0 else None
 P.box((.05, .03, .03), (X(16.2), 0, .29), 0xe9e9e4, bevel=.008)
@@ -422,26 +450,35 @@ def line(pts, place, w=.012, c=LINE):
 for sg in (1, -1):
     S0, S1, S2 = on_side(sg, .005), on_side(sg, .008), on_side(sg, .011)
     mir = -1 if sg < 0 else 1
-    # shark mouth: upper lip, corner, lower lip
-    up = lambda s: -.405 + .10 * math.sin(max(0, min(1, (s - .46) / 1.35)) * math.pi * .62) - .02 * (s - .46)
-    lo = lambda s: up(s) - .345 * max(0, 1 - ((s - .46) / 1.36) ** 2.2)
-    xs = [.46 + 1.36 * i / 26 for i in range(27)]
-    decal([(s, up(s)) for s in xs] + [(s, lo(s)) for s in xs[-2::-1]], S0, 0x120708, .06)
-    mid = [(s, up(s) - (up(s) - lo(s)) * .36) for s in xs[1:-3]] + [(s, up(s) - (up(s) - lo(s)) * .64) for s in xs[-4:0:-1]]
-    decal(mid, S1, RED, .06)
-    for i in range(13):
-        s0 = .47 + i * .098; w = .094; hgt = (up(s0) - lo(s0)) * .43
-        decal([(s0, up(s0)), (s0 + w, up(s0 + w)), (s0 + w * .42, up(s0) - hgt)], S2, WHITE, .06)
-        if i < 11:
-            s0 += .045; decal([(s0, lo(s0)), (s0 + w, lo(s0 + w)), (s0 + w * .5, lo(s0) + hgt * .85)], S2, WHITE, .06)
-    line([(s, up(s) + .006) for s in xs], S2, .018, 0x120708); line([(s, lo(s) - .006) for s in xs], S2, .018, 0x120708)
-    eye = [(1.06 + .15 * math.cos(t), -.015 + .062 * math.sin(t) - .05 * math.cos(t)) for t in (math.tau * i / 22 for i in range(22))]
-    decal(eye, S0, 0x120708, .06); decal([(1.06 + (x - 1.06) * .8, -.015 + (z + .015) * .74) for x, z in eye], S1, WHITE, .06); decal([(1.05 + .045 * math.cos(t), -.012 + .045 * math.sin(t)) for t in (math.tau * i / 14 for i in range(14))], S2, 0x120708, .06)
-    words('173', S0, 2.05, .02, .30, 0x2a2f32, -mir if 0 else (1 if sg > 0 else -1))
-    star(S0, 5.95, -.18, .21, DGREY, TOP)
+    # shark mouth: black, white teeth, thin white rim
+    T0, T1 = .60, 1.86
+    q_ = lambda s: max(0, min(1, (s - T0) / (T1 - T0)))
+    up = lambda s: -.43 + .20 * q_(s) ** 1.0 + .10 * math.sin(math.pi * q_(s))
+    lo = lambda s: up(s) - .36 * (1 - q_(s) ** 2.4) * (.35 + .65 * min(1, q_(s) * 5)) - .0
+    xs = [T0 + (T1 - T0) * i / 30 for i in range(31)]
+    ring = lambda g: [(s, up(s) + g) for s in xs] + [(T1 + g * 2.2, up(T1))] + [(s, lo(s) - g) for s in xs[-2::-1]]
+    decal(ring(.016), S0, WHITE, .06); decal(ring(0), S1, 0x0a0b0c, .06)
+    for i in range(10):
+        s0 = T0 + .015 + i * .118; w = .114; hgt = max(.03, (up(s0 + w / 2) - lo(s0 + w / 2)) * .50)
+        decal([(s0, up(s0)), (s0 + w, up(s0 + w)), (s0 + w * .62, up(s0 + w / 2) - hgt)], S2, WHITE, .06)
+        if i < 9:
+            s0 += .055; hgt = max(.03, (up(s0 + w / 2) - lo(s0 + w / 2)) * .42)
+            decal([(s0, lo(s0)), (s0 + w, lo(s0 + w)), (s0 + w * .40, lo(s0 + w / 2) + hgt)], S2, WHITE, .06)
+    decal([(1.12, -.02), (1.30, .035), (1.50, .15), (1.38, .02), (1.26, -.05), (1.16, -.055)], S0, 0x0a0b0c, .06); decal([(1.15, -.018), (1.30, .022), (1.43, .10), (1.35, .01), (1.25, -.035), (1.17, -.04)], S1, WHITE, .05); decal([(1.215 + .026 * math.cos(t), -.012 + .024 * math.sin(t)) for t in (math.tau * i / 12 for i in range(12))], S2, 0x0a0b0c, .05)
+    words('992', S0, 2.06, -.16, .17, 0x23272a, 1 if sg > 0 else -1)
+    star(S0, 6.05, .22, .17, 0x1b1e20, 0x9a9d9e)
+    decal([(4.42, .30), (4.64, .30), (4.53, .11)], S0, 0x15171a, .06); decal([(4.462, .278), (4.598, .278), (4.53, .16)], S1, 0x8f9294, .05); decal([(4.48, .268), (4.58, .268), (4.53, .18)], S2, 0x15171a, .05)     # rescue mark
+    words('RESCUE', S0, 4.53, .06, .045, 0x15171a, 1 if sg > 0 else -1); words('NO STEP', S0, 5.05, .40, .035, 0x2f3437, 1 if sg > 0 else -1)
     F = on_side(sg, .003, TTREE, 6)
-    words('DK', F, 14.62, 1.25, .78, 0x2f3437, 1 if sg > 0 else -1, .12); words('78-173', F, 14.70, .72, .20, 0x2f3437, 1 if sg > 0 else -1, .12)
-    decal([(13.94, 2.02), (15.64, 2.02), (15.62, 2.25), (13.99, 2.25)], F, 0xd9b51e, .12); decal([(13.92, 2.06 - .10), (15.645, 1.96), (15.64, 2.0), (13.93, 2.0)], F, 0x15181a, .12)
+    words('DM', F, 14.72, 1.36, .56, 0x23272a, 1 if sg > 0 else -1, .12); words('78-992', F, 14.72, .98, .17, 0x23272a, 1 if sg > 0 else -1, .12)
+    decal([(14.02, 2.20), (15.62, 2.20), (15.605, 2.38), (14.07, 2.38)], F, 0x121416, .12)
+    for a_, b in ((2.17, 2.20), (2.38, 2.41)):
+        decal([(14.02, a_), (15.62, a_), (15.62, b), (14.03, b)], F, 0xa52a22, .12)
+    words('DKILL', on_side(sg, .006, TTREE, 6), 14.8, 2.29, .13, 0xe6e6e0, 1 if sg > 0 else -1, .12)
+    F2, F3 = on_side(sg, .006, TTREE, 6), on_side(sg, .009, TTREE, 6)                                                 # a shield of our own
+    sh = lambda k: [(14.72 + x * k, 1.86 + z * k) for x, z in ((-.13, .15), (.13, .15), (.13, -.02), (.09, -.11), (0, -.18), (-.09, -.11), (-.13, -.02))]
+    decal(sh(1), F, 0xe6e6e0, .08); decal(sh(.86), F2, 0x2f6fa8, .08); decal([(14.72 - .07, 1.95), (14.72 + .07, 1.95), (14.72, 1.76)], F3, 0xc23a2c, .08); decal([(14.72 - .035, 1.95), (14.72 + .035, 1.95), (14.72, 1.86)], on_side(sg, .012, TTREE, 6), 0xe3c23a, .08)
+    line([(15.12, .02), (15.16, 2.14)], F, .022, 0x15171a); line([(13.62, .30), (15.72, .30)], F, .010)
     # panel lines
     for s in (2.3, 5.55, 7.4, 9.0, 10.4, 11.8, 13.1):
         st = at(ST, s); line([(s, st[2] + .12), (s, st[3] - .10)], S0)
@@ -454,13 +491,21 @@ for sg in (1, -1):
     for f in (.14, .45):
         line([(at(WG, v)[1] + at(WG, v)[2] * f, y(v)) for v in (.72, 2.3, 3.0, 4.4, 5.8, 7.2, 8.2)], TT)
     decal([(at(WG, v)[1] + at(WG, v)[2] * f, y(v)) for v, f in ((1.0, .30), (1.0, .60), (1.12, .60), (1.12, .30))], TT, DGREY, .12)
-star(lambda u, v: on_top(.003)(7.55 - v, 5.9 - u), 0, 0, .42, DGREY, TOP)
+star(lambda u, v: on_top(.003)(7.55 - v, 5.9 - u), 0, 0, .40, 0x2a2e30, 0x8b8e8f)
 words('USAF', lambda u, v: on_top(.003)(7.65 - v, -5.9 - u), 0, 0, .62, DGREY, 1, .12)
+
+for sg in (1, -1):                                          # red fuel marks on the wings
+    C = lambda R: [(7.05 + R * math.cos(math.tau * k / 24), sg * 3.25 + R * math.sin(math.tau * k / 24)) for k in range(24)]
+    decal(C(.17), on_top(.003), 0xa8322a, .1, [C(.12)]); decal(C(.06), on_top(.003), 0xa8322a, .1)
+N0, N1 = on_top(.004, HULL), on_top(.008, HULL)                 # nose: dark panel ahead of the windscreen, refuelling door with white guide marks
+decal([(1.42, -.13), (2.28, -.17), (2.28, .17), (1.42, .13)], N0, 0x2b2f31, .08); decal([(1.50, -.085), (1.86, -.085), (1.86, .085), (1.50, .085)], N1, 0x101213, .08)
+for q in ([(1.18, 0), (1.42, 0)], [(1.18, -.17), (1.18, .17)], [(1.10, -.17), (1.22, -.17)], [(1.10, .17), (1.22, .17)], [(1.48, -.105), (1.90, -.105)], [(1.48, .105), (1.90, .105)]):
+    line(q, N1, .022, WHITE)
 
 # --- light underside, worn paint
 bmesh.ops.remove_doubles(D.bm, verts=list(D.bm.verts), dist=1e-5)
 marks = D.done(normals=False)
-objs = {'body': [m.done() for m in (body, wings, tail, nac, pods, frame, inner, metal, P)] + [marks, glass.done()], 'tub': [tub.done()], 'gun': [gun.done()], 'stores': [W.done()]}
+objs = {'body': [m.done() for m in (body, wings, slat, tail, nac, pods, frame, inner, metal, P)] + [marks, glass.done()], 'tub': [tub.done()], 'gun': [gun.done()], 'stores': [W.done()]}
 for k, m in legs.items():
     objs[k] = [m.done()]
 for L, m in fans.items():
@@ -468,7 +513,7 @@ for L, m in fans.items():
 hinges = {}
 for k, (m, p0, p1, sg) in move.items():
     objs[k] = [m.done()]; hinges[k] = (p0, p1, sg)
-bpy.data.objects['fan_L'].location, bpy.data.objects['fan_R'].location, bpy.data.objects['gun'].location = (X(9.45), EY, EZ), (X(9.45), -EY, EZ), (X(0), 0, GZ)
+bpy.data.objects['fan_L'].location, bpy.data.objects['fan_R'].location, bpy.data.objects['gun'].location = (X(9.17), EY, EZ), (X(9.17), -EY, EZ), (X(0), 0, GZ)
 bpy.context.view_layer.update()
 allm = [o for o in bpy.data.objects if o.type == 'MESH']
 lo_, up_ = lin(LOW), lin(TOP)
@@ -482,7 +527,7 @@ for o in allm:
         p = M @ me.vertices[l.vertex_index].co
         k = max(0, min(1, (.15 - n.z) / .5)) if abs(p.y) < 2.7 or p.x > -5 else .4
         g = .5 * noise.noise(p * 1.7) + .35 * noise.noise(Vector((p.x * 1.2, p.y * 6, p.z * 6)))
-        d = 1 + .16 * g
+        d = 1 + .13 * g - .13 * max(0, min(1, (noise.noise(Vector((p.x * .33 + 3, p.y * .4, p.z * .5))) - .02) / .16)) * max(0, min(1, (p.z + .5) / .4))
         if p.x > 5.4 and p.z < .1:
             d *= 1 - .22 * max(0, min(1, (p.x - 5.4) / 1.5)) * (.6 + .4 * noise.noise(p * 5))                    # gun soot
         if abs(p.y) > .75 and p.x < -2.9 and p.z > .4 and abs(p.y) < 2.3:

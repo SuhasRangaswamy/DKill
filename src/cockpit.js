@@ -18,6 +18,46 @@ export const TILT = { viper: -.15, venom: -.17, as350: -.25, mustang: -.13, a10:
 const G = '#7dffa6', W = '#e8f2ee', A = '#ffc24b', R = '#ff5a45', C = '#63d7ff';
 function text(g, t, x, y, col = G, s = 18, al = 'center') { g.fillStyle = col; g.font = `600 ${s}px "Bahnschrift","Segoe UI",sans-serif`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); }
 function line(g, x0, y0, x1, y1, col = G, w = 2) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+// --- A-10: round instruments and the sight, laid out after pictures of the real panel
+const A10 = {
+  a10asi(g, w, h, s) { dial(g, w, h, 'KNOTS', [0, 100, 200, 300, 400, 500], 550, 340, s.speed * 1.944, 170); g.strokeStyle = R; g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2, w * .44, -1.95, -1.6); g.stroke(); },
+  a10alt(g, w, h, s) { const f = Math.max(0, s.alt * 3.281); dial(g, w, h, '1000 FT  100 FT', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 10, 360, f % 1000 / 100); g.fillStyle = '#000'; g.fillRect(w * .30, h * .60, w * .40, h * .15); text(g, String(Math.round(f / 20) * 20).padStart(5, '0'), w / 2, h * .68, W, 26); },
+  vvi(g, w, h, s) { dial(g, w, h, 'VERT VEL', [-6, -4, -2, 0, 2, 4, 6], 6, 340, clamp(s.vs * .19685, -6, 6), -90, null, -6); },
+  aoa(g, w, h, s) { dial(g, w, h, 'AOA', [0, 10, 20, 30], 30, 260, clamp(s.alpha * 57.3 + 5, 0, 30), 0); },
+  hyd(g, w, h, s) { dial(g, w, h, 'HYD PSI', [0, 1, 2, 3, 4], 4, 260, 3 * clamp(s.rpm * 2.4, 0, 1), 0); },
+  flaps(g, w, h, s) { dial(g, w, h, 'FLAPS', [0, 10, 20, 30], 30, 180, s.flap * 20, 0); },
+  gmeter(g, w, h, s) { dial(g, w, h, 'G UNITS', [-4, -2, 0, 2, 4, 6, 8, 10], 10, 320, clamp(s.load, -4, 10), 0, null, -4); },
+  clock(g, w, h) { const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60; dial(g, w, h, '', [0, 3, 6, 9], 12, 360, m / 5, 0, (d.getHours() % 12) + m / 60); },
+  whisky(g, w, h, s) {
+    g.fillStyle = '#050606'; g.fillRect(0, 0, w, h); g.fillStyle = '#121514'; g.fillRect(0, h * .30, w, h * .40);
+    for (let a = -40; a <= 40; a += 5) { const q = Math.round((s.heading + a) / 5) * 5, x = w / 2 + (q - s.heading) * w / 70, n = ((q % 360) + 360) % 360; line(g, x, h * .58, x, h * (n % 10 ? .64 : .69), W, 4); if (n % 30 === 0) text(g, { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] || n / 10, x, h * .44, W, 40); } line(g, w / 2, h * .28, w / 2, h * .72, A, 5);
+  },
+  rwr(g, w, h, s) {                             // what is near, seen from above, nose up. Outer ring: 5 km
+    const c = w / 2, L = '#c9d2cc'; g.fillStyle = '#050706'; g.fillRect(0, 0, w, h); g.strokeStyle = L; g.lineWidth = 3; for (const q of [.10, .24]) { g.beginPath(); g.arc(c, c, w * q, 0, 7); g.stroke(); } line(g, c, w * .12, c, w * .88, L, 2); line(g, w * .12, c, w * .88, c, L, 2);
+    for (let i = 0; i < 24; i++) { const a = i * 15 * DEG, q = i % 2 ? .43 : .40; line(g, c + Math.sin(a) * w * q, c - Math.cos(a) * w * q, c + Math.sin(a) * w * .46, c - Math.cos(a) * w * .46, L, 4); }
+    const S = Math.sin(s.yaw), K = Math.cos(s.yaw); for (const d of s.dots) { if (d.c !== R) continue; const x = d.x * K - d.z * S, y = d.x * S + d.z * K, D = Math.hypot(x, y); if (D > 5000) continue; const f = w * .44 / 5000; g.fillStyle = G; g.fillRect(c + x * f - 6, c + y * f - 6, 12, 12); }
+  },
+  adi(g, w, h, s) {
+    const c = w / 2, r = w * .36, k = w * .0105; g.fillStyle = '#2b2f30'; g.fillRect(0, 0, w, h); g.fillStyle = '#0a0b0b'; g.beginPath(); g.arc(c, c, w * .47, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(c, c, r, 0, 7); g.clip(); g.translate(c, c); g.rotate(-s.roll); const y = s.pitch / DEG * k; g.fillStyle = '#dfe2df'; g.fillRect(-w, y - w * 3, w * 2, w * 3); g.fillStyle = '#303334'; g.fillRect(-w, y, w * 2, w * 3); line(g, -w, y, w, y, W, 2);
+    for (let a = -80; a <= 80; a += 5) { if (!a) continue; const q = y - a * k, C = a > 0 ? '#1b1d1e' : W; if (Math.abs(q) > r) continue; const b = a % 10 ? 10 : 22; line(g, -b, q, b, q, C, 2.5); if (a % 10 === 0) { text(g, Math.abs(a), -40, q, C, 15); text(g, Math.abs(a), 40, q, C, 15); } } g.restore();
+    g.save(); g.translate(c, c); for (const a of [-60, -30, -20, -10, 0, 10, 20, 30, 60]) { const S = Math.sin(a * DEG), K = Math.cos(a * DEG); line(g, S * r * 1.03, K * r * 1.03, S * r * (a % 30 ? 1.12 : 1.2), K * r * (a % 30 ? 1.12 : 1.2), W, 3); } g.rotate(-s.roll); g.fillStyle = W; g.beginPath(); g.moveTo(0, r * 1.02); g.lineTo(-7, r * .88); g.lineTo(7, r * .88); g.fill(); g.restore();
+    g.strokeStyle = '#111'; g.lineWidth = 7; for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(c - 26, c); g.lineTo(c - 14, c); g.lineTo(c - 7, c + 13); g.lineTo(c, c); g.lineTo(c + 7, c + 13); g.lineTo(c + 14, c); g.lineTo(c + 26, c); g.stroke(); g.strokeStyle = W; g.lineWidth = 4; }
+    if (!s.engine) { g.fillStyle = '#d8481c'; g.fillRect(c - 16, w * .05, 32, 14); g.save(); g.translate(w * .10, c); g.rotate(-.25); g.fillRect(-7, -4, 14, 60); g.restore(); }
+  },
+  eng4(g, w, h, s) {                            // two engines: core speed and temperature
+    g.fillStyle = '#0b0c0c'; g.fillRect(0, 0, w, h); const N = s.engine ? 56 + 42 * clamp(s.coll, 0, 1) : s.rpm * 60, T = s.engine ? 420 + 400 * clamp(s.coll, 0, 1) : 60 + s.rpm * 200;
+    [[.27, .28, N / 110, 'CORE', N], [.73, .28, N / 110, 'CORE', N], [.27, .75, T / 1000, 'ITT', T], [.73, .75, T / 1000, 'ITT', T]].forEach(([x, y, v, n, t]) => { const X = x * w, Y = y * h, r = w * .19; g.strokeStyle = W; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, r, 2.36, 7.07); g.stroke(); g.strokeStyle = R; g.lineWidth = 5; g.beginPath(); g.arc(X, Y, r, 6.7, 7.07); g.stroke(); const a = 2.36 + 4.71 * clamp(v, 0, 1); line(g, X, Y, X + Math.cos(a) * r * .9, Y + Math.sin(a) * r * .9, W, 5); text(g, Math.round(t), X, Y + r * .72, W, 17); text(g, n, X, Y - r * .42, '#aab4b0', 12); });
+  },
+  // The sight glass, 0.25 x 0.43 m, 1 m ahead of the eye: 1024 units to the metre, so the lines lie on the real horizon.
+  hud(g, w, h, s) {
+    const at = a => 51 + Math.tan(a) * 1019, c = w / 2, L = '#46ff7a';
+    g.save(); g.translate(c, at(0)); g.rotate(-s.roll); for (let a = -60; a <= 60; a += 5) { const y = Math.tan(clamp(s.pitch - a * DEG, -1.2, 1.2)) * 1019; if (Math.abs(y) > h) continue; const b = a ? 46 : 104; for (const q of [-1, 1]) { if (a < 0) g.setLineDash([8, 6]); line(g, q * 18, y, q * b, y, L, 3); g.setLineDash([]); if (a) line(g, q * b, y, q * b, y + (a > 0 ? 7 : -7), L, 3); } if (a) text(g, Math.abs(a), b + 16, y, L, 19); } g.restore();
+    if (s.speed > 15) { const V = s.speed, x = c + clamp(s.vel.dot(s.right) / V, -.3, .3) * 1019, y = clamp(at(-s.vel.dot(s.up) / V), 14, h - 60); if (x > 12 && x < w - 12) { g.strokeStyle = L; g.lineWidth = 3.2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke(); line(g, x - 18, y, x - 7, y, L, 3.2); line(g, x + 7, y, x + 18, y, L, 3.2); line(g, x, y - 14, x, y - 7, L, 3.2); } }
+    text(g, Math.round(s.speed * 1.944), 34, h * .56, L, 30); text(g, Math.round(s.alt * 3.281 / 10) * 10, w - 40, h * .56, L, 30); text(g, (s.load || 1).toFixed(1) + ' G', 36, h * .63, L, 19); text(g, s.onGround ? 'NAV' : 'GUNS', c, h * .74, L, 24); text(g, s.ammo, w - 36, h * .63, L, 19); if (s.range) text(g, (s.range / 1000).toFixed(1) + ' KM', c, h * .80, L, 21);
+    g.save(); g.beginPath(); g.rect(36, h * .84, w - 72, h * .13); g.clip(); for (let a = -20; a <= 20; a += 5) { const q = Math.round((s.heading + a) / 5) * 5, x = c + (q - s.heading) * 5; line(g, x, h * .87, x, h * (q % 10 ? .885 : .90), L, 3); if (q % 10 === 0) text(g, String(((q % 360 + 360) % 360) / 10).padStart(2, '0'), x, h * .93, L, 20); } g.restore(); line(g, c, h * .845, c, h * .868, L, 3);
+  },
+};
 const PAGES = {
   flight(g, w, h, s) {                          // attitude, speed, height, heading
     const cx = w / 2, cy = h * .46, k = h * .62;
@@ -72,6 +112,7 @@ const PAGES = {
   },
   alt(g, w, h, s) { const f = Math.max(0, s.alt * 3.281); dial(g, w, h, 'ALT', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 10, 360, f % 1000 / 100, 0, f % 10000 / 1000); text(g, Math.round(f), w / 2, h * .72, W, 24); },
   vsi(g, w, h, s) { dial(g, w, h, 'FT/MIN x1000', [-2, -1, 0, 1, 2], 2, 320, clamp(s.vs * .19685, -2, 2), -90, null, -2); },
+  ...A10,
   p51,
 };
 function radio(g, w, h, rows) { g.fillStyle = '#0c7a45'; g.fillRect(0, 0, w, h); const k = h / rows.length; rows.forEach(([a, b, c, d], i) => { const y = k * (i + .5), s = Math.min(30, k * .55); text(g, a, 10, y, '#eafff2', s, 'left'); if (b) text(g, b, w * .28, y, '#eafff2', s, 'left'); if (c) text(g, c, w * .60, y, '#eafff2', s, 'left'); if (d) text(g, d, w - 10, y, '#eafff2', s, 'right'); }); }
@@ -148,10 +189,10 @@ export class Cockpit {
     });
     for (const k in n) if (k.startsWith('scr_')) {
       const page = k.slice(4).replace('map2', 'map'), o = n[k], c = document.createElement('canvas'); const b = new THREE.Box3().setFromObject(o.isMesh ? o : o.children[0]);
-      if (page === 'p51') { c.width = 960; c.height = 616; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > (type === 'as350' ? 60 : 200) && c.height < 500)) c.height = 320; }
+      if (page === 'p51') { c.width = 960; c.height = 616; } else if (page === 'hud') { c.width = 384; c.height = 660; } else if (A10[page] && page !== 'adi') { c.width = c.height = 224; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > (type === 'as350' ? 60 : 200) && c.height < 500)) c.height = 320; }
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
       // glass displays glow by themselves; painted gauges are lit by the sun like the rest of the panel
-      const mat = page === 'p51' ? new THREE.MeshStandardMaterial({ map: tex, roughness: .55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+      const mat = page === 'p51' ? new THREE.MeshStandardMaterial({ map: tex, roughness: .55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: page === 'hud', depthWrite: page !== 'hud' });
       o.traverse(q => { if (q.isMesh) { q.material = mat; q.receiveShadow = page === 'p51'; } }); screens.push({ c, g: c.getContext('2d', { willReadFrequently: true }), tex, mat, page });   // kept in main memory: reading it back from the GPU costs 20 ms
     }
     for (const k of ['stick', 'stick2', 'collective', 'pedal_L', 'pedal_R']) if (n[k]) base[k] = n[k].position.clone();
@@ -187,11 +228,11 @@ export class Cockpit {
     const s = {
       pitch: Math.asin(clamp(h.fwd.y, -1, 1)), roll: Math.atan2(-right.y, h.up.y), speed: h.speed || 0, agl: Math.max(0, h.agl), alt: h.pos.y, vs: h.vel.y, yaw: h.yaw, turn: -h.w.y, slip: -h.vel.dot(right) / Math.max(20, h.speed || 0), warm: this.warm,
       heading: Math.round((-h.yaw * 180 / Math.PI + 720) % 360), map: game.mapImg, mx: ((h.pos.x % 16384) + 16384) % 16384, mz: ((h.pos.z % 16384) + 16384) % 16384, dots,
-      home: near.pad.name + ' ' + (near.dist / 1000).toFixed(1) + ' km', rpm: h.rpm, coll: h.coll, engine: h.engine ? 1 : 0, hp: h.hp / h.t.hp, ammo: h.ammo, msl: h.msl, mslMax: h.t.msl, fixed: h.fixed, jet: h.t.jet, bearing: Math.atan2(near.pad.x - h.pos.x, -(near.pad.z - h.pos.z)),
+      onGround: h.onGround, home: near.pad.name + ' ' + (near.dist / 1000).toFixed(1) + ' km', rpm: h.rpm, coll: h.coll, engine: h.engine ? 1 : 0, hp: h.hp / h.t.hp, ammo: h.ammo, msl: h.msl, mslMax: h.t.msl, fixed: h.fixed, jet: h.t.jet, load: h.load, alpha: h.alpha || 0, flap: h.flapPos || 0, vel: h.vel, up: h.up, fwd: h.fwd, right, range: game.lock ? game.lock.pos.distanceTo(h.pos) : 0, bearing: Math.atan2(near.pad.x - h.pos.x, -(near.pad.z - h.pos.z)),
       lock: game.lock ? game.lockT : 0, target: game.lock ? `${game.lock.k.name}  ${Math.round(game.lock.pos.distanceTo(h.pos))} m` : '',
     };
     for (const sc of screens) {
-      const { g, c: cv } = sc; g.fillStyle = '#04100d'; g.fillRect(0, 0, cv.width, cv.height);
+      const { g, c: cv } = sc; if (sc.page === 'hud') g.clearRect(0, 0, cv.width, cv.height); else { g.fillStyle = '#04100d'; g.fillRect(0, 0, cv.width, cv.height); }
       if (sc.page === 'p51') PAGES.p51(g, cv.width, cv.height, s); else { const z = cv.width / 256; g.save(); g.scale(z, z); PAGES[sc.page](g, 256, cv.height / z, s); g.restore(); sc.mat.color.setScalar(1.35 / exposure); }
       sc.tex.needsUpdate = true;
     }
