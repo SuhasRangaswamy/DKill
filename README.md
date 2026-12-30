@@ -145,7 +145,7 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 |---|---|
 | `I` | Engine on / off |
 | `W` / `S` | Collective up / down (stays where you leave it) |
-| Arrow keys | Cyclic: tap for small corrections, hold for more. Springs back when released |
+| Arrow keys | Cyclic: tap for small corrections, hold for more. Springs back when released, and the stability system then holds the attitude |
 | `A` / `D` | Left / right pedal |
 
 ### Mustang
@@ -236,7 +236,7 @@ The advanced course in **Flight school** teaches these steps and checks each one
 2. **Take off.** Raise the collective slowly. The helicopter lifts at a little under half. Torque swings the nose right, so hold left pedal.
    The AS350's rotor turns the other way: it swings left, so hold right pedal.
 3. **Hover.** Use tiny cyclic inputs. Tilt against any drift, then level. The amber line on the collective gauge marks hover power.
-4. **Transition.** Ease the cyclic forward and add collective. Lift jumps near 20 knots.
+4. **Transition.** Ease the cyclic forward and add collective. Lift builds up smoothly between about 10 and 45 knots, so lower the collective a little as you speed up.
 5. **Approach.** Bring the cyclic back to slow down and lower the collective to descend.
 6. **Land.** Hover over the pad and lower the collective gently. The helicopter floats on ground effect just above the pad, so keep
    lowering it to settle. Touch down slowly without sideways drift, then put the collective fully down.

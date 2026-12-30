@@ -14,7 +14,7 @@ export const TYPES = {
 const SKIDS = [[-1.3, SKID, -2.2], [1.3, SKID, -2.2], [-1.3, SKID, 1.7], [1.3, SKID, 1.7]].map(a => new THREE.Vector3(...a));
 const HARD = [[0, -.7, -4.7], [0, .2, 8.8], [0, -1.2, 0]].map(a => new THREE.Vector3(...a));
 const ROTOR = { R: 7, y: 2.45, n: 4, spin: 1 };
-const LOOK = [8, 12, 18, 28, 42, 60, 85, 120, 165, 225];                           // metres ahead at which the terrain is checked
+const LOOK = [8, 12, 18, 28, 42, 60, 85, 120, 165, 225, 310, 420, 560];                           // metres ahead at which the terrain is checked
 const INERTIA = new THREE.Vector3(5, 4.5, 1.6);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), qi = new THREE.Quaternion(), qd = new THREE.Quaternion();
 
@@ -39,7 +39,7 @@ export class Heli {
   reset(p, yaw, running) {
     this.pos.copy(p); this.pos.y -= SKID; this.vel.set(0, 0, 0); this.w.set(0, 0, 0); this.q.setFromAxisAngle(v1.set(0, 1, 0), yaw);
     this.rpm = running ? 1 : 0; this.engine = running; this.coll = 0; this.hp = this.t.hp; this.ammo = this.t.gun; this.msl = this.t.msl;
-    this.onGround = true; this.vrs = 0; this.shake = 0; this.dead = false; this.impact = 0; this.agl = 0; this.load = 1; this.etl = 0; this.thrust = 0; this.axes();
+    this.onGround = true; this.vrs = 0; this.shake = 0; this.dead = false; this.impact = 0; this.agl = 0; this.load = 1; this.etl = 0; this.thrust = 0; this.push = { f: 0, s: 0, u: 0 }; this.keepP = this.keepB = null; this.axes();
   }
   axes() { this.up.set(0, 1, 0).applyQuaternion(this.q); this.fwd.set(0, 0, -1).applyQuaternion(this.q); this.yaw = Math.atan2(-this.fwd.x, -this.fwd.z); }
 
@@ -59,7 +59,8 @@ export class Heli {
       const C = this.sling ? clamp(19 + this.sling.y * 1.5, 7, 13) : 18, go = Math.max(sp, 4), look = (ux, uz) => {
         for (const d of LOOK) {
           const need = cmd.floor(this.pos.x + ux * d, this.pos.z + uz * d) + 2 + Math.min(8, sp * .12) - this.pos.y; if (need <= 0) continue;
-          if (need > 3) cap = Math.min(cap, C * Math.max(d - this.ro.R - 3, 0) / (need - 3)); if (d < go * 5 + 16) { climb = Math.max(climb, clamp(1.5 + need / Math.max(.6, d / go - .5), 0, 26)); this.hold = null; }
+          if (need > 3) { const c = C * Math.max(d - this.ro.R - 3, 0) / (need - 3); cap = Math.min(cap, d > 225 ? Math.sqrt(c * c + 6 * (d - 225)) : c); }      // far off there is still room to brake
+          if (d < go * 5 + 16) { climb = Math.max(climb, clamp(1.5 + need / Math.max(.6, d / go - .5), 0, 26)); this.hold = null; }
         }
       };
       if (want > 7) look((-sy * cmd.fwd + cy * cmd.side) / want, (-cy * cmd.fwd - sy * cmd.side) / want); if (sp > 7) look(this.vel.x / sp, this.vel.z / sp);
@@ -70,19 +71,27 @@ export class Heli {
       let a = tx * tn.ux + tz * tn.uz; const off = Math.max(Math.abs(tn.side) - 5, Math.abs(tn.y - this.pos.y) - 5, 0); if (tn.d > 0 && a > 0) a = Math.min(a, 8 + tn.d / (.25 + off * .12)); const l = clamp(-tn.side * .9, -16, 16);
       vx = tn.ux * a - tn.uz * l; vz = tn.uz * a + tn.ux * l;
     }
+    let urgent = !!tn || (want > cap && sp > 8);
     if (!tn && !this.onGround && cmd.climb >= 0 && this.agl < 45) {                    // keep the rotor clear of a wall beside it: move away and up
-      const L = this.ro.R + 5, top = this.pos.y + this.ro.y - 1; for (let i = 0; i < 8; i++) { const c = Math.cos(i * .7854), s = Math.sin(i * .7854), over = ground(this.pos.x + c * L, this.pos.z + s * L, this.pos.y) - top; if (over <= 0) continue; const k = Math.min(6, 1.5 + over), in_ = vx * c + vz * s; vx -= c * (k + Math.max(0, in_)); vz -= s * (k + Math.max(0, in_)); climb = Math.max(climb, 5); this.hold = null; }
+      const L = this.ro.R + 5, top = this.pos.y + this.ro.y - 1; for (let i = 0; i < 8; i++) { const c = Math.cos(i * .7854), s = Math.sin(i * .7854), over = ground(this.pos.x + c * L, this.pos.z + s * L, this.pos.y) - top; if (over <= 0) continue; urgent = true; const k = Math.min(6, 1.5 + over), in_ = vx * c + vz * s; vx -= c * (k + Math.max(0, in_)); vz -= s * (k + Math.max(0, in_)); climb = Math.max(climb, 5); this.hold = null; }
     }
     let ax = .9 * (vx - this.vel.x), az = .9 * (vz - this.vel.z);                       // limited along and across the way, so that speeding up never pulls it sideways
-    if (tn) { const l = clamp(ax * tn.ux + az * tn.uz, -5, 5), c = clamp(-ax * tn.uz + az * tn.ux, -5, 5); ax = tn.ux * l - tn.uz * c; az = tn.uz * l + tn.ux * c; } else { const l = Math.hypot(ax, az); if (l > 6.5) { ax *= 6.5 / l; az *= 6.5 / l; } }
-    const dr = this.dragAccel, a = v1.set(ax - dr.x, clamp(2.2 * (climb - this.vel.y), -6, 9), az - dr.z);
+    if (tn) { const l = clamp(ax * tn.ux + az * tn.uz, -5, 5), c = clamp(-ax * tn.uz + az * tn.ux, -5, 5); ax = tn.ux * l - tn.uz * c; az = tn.uz * l + tn.ux * c; } else { const l = Math.hypot(ax, az), top = urgent ? 6.5 : sp > want + 1 ? 5 : 4.3; if (l > top) { ax *= top / l; az *= top / l; } }
+    // The push builds up and fades instead of switching on and off, so the nose tips over gently. Not when something is in the way.
+    const P = this.push, f = -sy * ax - cy * az, s = cy * ax - sy * az; let up = clamp(2.2 * (climb - this.vel.y), -6, 9);
+    if (urgent || this.onGround) { P.f = f; P.s = s; P.u = up; }
+    else {
+      let df = (f - P.f) * 3.6, ds = (s - P.s) * 3.6; const l = Math.hypot(df, ds); if (l > 6.5) { df *= 6.5 / l; ds *= 6.5 / l; } P.f += df * dt; P.s += ds * dt; P.u += clamp((up - P.u) * 12, -30, 30) * dt;
+      ax = -sy * P.f + cy * P.s; az = -cy * P.f - sy * P.s; up = P.u;
+    }
+    const dr = this.dragAccel, a = v1.set(ax - dr.x, up, az - dr.z);
     a.y += G; if (this.lift) a.sub(this.lift);                                          // carry the sling load too
     const h = Math.hypot(a.x, a.z), lim = a.y * .52; if (h > lim) { a.x *= lim / h; a.z *= lim / h; }
     if (this.onGround && cmd.climb <= 0) return { thrust: 1.5, x: 0, y: 0, z: 0 };
     const thrust = clamp(a.dot(this.up), 0, G * this.t.power) * this.rpm * this.rpm;
     const e = v2.crossVectors(this.up, a.normalize()).applyQuaternion(qi.copy(this.q).invert());
     let dy = cmd.yaw - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    return { thrust, x: clamp(e.x * 3.4, -1.2, 1.2), z: clamp(e.z * 3.4, -1.6, 1.6), y: clamp(dy * 2.4, -1.5, 1.5) };
+    return { thrust, x: clamp(e.x * 3.2, -1.2, 1.2), z: clamp(e.z * 3.2, -1.6, 1.6), y: clamp(dy * 2.4, -1.5, 1.5) };
   }
 
   step(dt, c, ground, cmd) {
@@ -100,29 +109,35 @@ export class Heli {
     this.dragAccel = (this.dragAccel || new THREE.Vector3()).copy(D);
 
     let thrust, rx, ry, rz;
-    this.etl = smoothstep(6, 14, hs);
+    this.etl = smoothstep(3, 24, hs);                                                // lift gained from forward speed, over a wide range
     if (cmd) { const f = this.autopilot(cmd, ground, dt); D.copy(this.dragAccel); thrust = f.thrust; rx = f.x; ry = f.y; rz = f.z; this.coll = damp(this.coll, thrust / (G * g.power), 4, dt); this.vrs = 0; }
     else {
       const coll = c.coll, ge = 1 + .17 * Math.exp(-Math.max(0, this.agl) / 4.5) * (1 - this.etl);
       const vrs = this.vel.y < -5.2 && hs < 9 && coll > .2 && this.agl > 6 && this.engine ? 1 : 0; this.vrs = damp(this.vrs, vrs, vrs ? .9 : 2.5, dt);
-      thrust = (G * g.power * coll * (1 + .2 * this.etl) * ge * (1 - .5 * this.vrs) - .66 * this.vel.y) * R2; thrust = clamp(thrust, -4, G * 2.7);
+      thrust = (G * g.power * coll * (1 + .16 * this.etl) * ge * (1 - .5 * this.vrs) - .66 * this.vel.y) * R2; thrust = clamp(thrust, -4, G * 2.7);
       this.coll = coll;
       const s = g.agility, stall = smoothstep(78, 95, V);
       rx = -c.pitch * .85 * s + Math.max(0, -vb.z) * .0015 + stall * .35;         // flap-back: the nose rises with speed
       rz = -c.roll * 1.25 * s + stall * .5;                                        // retreating blade stall rolls left
       const grip = this.onGround ? smoothstep(.55, .95, this.load) : 1;               // skids hold the heading until light
       ry = (-c.yaw * 1.0 * s - (coll - .47) * this.ro.spin * R2 * (1 - .45 * this.etl)) * grip - vb.x * .012 * smoothstep(4, 25, V);   // rotor torque, weathervaning
+      // Stability system, as on the real aircraft: with the stick centred it keeps the attitude, and it levels small leftovers for the hover.
+      if (c.keep && !this.onGround && !stall && this.vrs < .2) {
+        const p = Math.asin(clamp(this.fwd.y, -1, 1)), b = Math.atan2(-v1.set(1, 0, 0).applyQuaternion(this.q).y, this.up.y);
+        if (Math.abs(c.pitch) > .05) this.keepP = null; else if (this.keepP == null) { if (Math.abs(this.w.x) < .03) this.keepP = Math.abs(p) < .035 ? 0 : p; } else rx += clamp((this.keepP - p) * 1.6, -.2, .2);
+        if (Math.abs(c.roll) > .05) this.keepB = null; else if (this.keepB == null) { if (Math.abs(this.w.z) < .03) this.keepB = Math.abs(b) < .06 ? 0 : b; } else rz += clamp((b - this.keepB) * 1.6, -.2, .2);
+      } else this.keepP = this.keepB = null;
       if (c.coordinate) {                                                        // phone: turn co-ordination replaces the pedals
         const bank = Math.atan2(-v1.set(1, 0, 0).applyQuaternion(this.q).y, this.up.y);
         ry += (-G * Math.tan(clamp(bank, -.9, .9)) / Math.max(V, 12) - vb.x * .06 - ry) * c.coordinate;
       }
-      const n = this.vrs * .5 + stall * .3 + (1 - Math.abs(this.etl * 2 - 1)) * .05 * (hs > 3 ? 1 : 0);
+      const n = this.vrs * .5 + stall * .3;
       if (n > .02) { rx += (Math.random() - .5) * n * 1.6; rz += (Math.random() - .5) * n * 1.6; }
-      this.shake = Math.max(this.shake, n * .5);
+      this.shake = Math.max(this.shake, n * .5, (1 - Math.abs(this.etl * 2 - 1)) * .012);       // the shudder of the transition is felt, but no longer moves the controls
       D.addScaledVector(v1.set(1, 0, 0).applyQuaternion(this.q), .45 * this.ro.spin * coll * R2 * (1 - this.etl));    // tail-rotor drift to the right
     }
     this.load = thrust / G; this.thrust = thrust;
-    const K = 3.6 * R2;
+    const K = (cmd ? 6.5 : 3.6) * R2;                                                // the flight computer's damping keeps it from swinging past
     this.w.x += (rx - this.w.x) * Math.min(1, K * dt); this.w.z += (rz - this.w.z) * Math.min(1, K * dt); this.w.y += (ry * R2 - this.w.y) * Math.min(1, (2.4 * R2 + .1) * dt);
     this.vel.addScaledVector(D, dt).addScaledVector(this.up, thrust * dt); this.vel.y -= G * dt; if (this.sling) this.vel.addScaledVector(this.sling, dt);
 

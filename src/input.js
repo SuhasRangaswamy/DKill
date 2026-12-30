@@ -31,6 +31,7 @@ export class Input {
     if (!h.onGround && h.speed < 9) {                                        // gentle drift damping in the hover when held level
       if (!at.fwd) pitch += clamp(vf * .025, -.1, .1); if (!at.right) bank -= clamp(vs * .03, -.1, .1);
     }
+    this.ask = h.onGround || !this.ask ? { p: pitch, b: bank } : { p: damp(this.ask.p, pitch, 4.5, dt), b: damp(this.ask.b, bank, 6, dt) }; pitch = this.ask.p; bank = this.ask.b;      // takes the edge off quick tilts
     const nowPitch = Math.asin(clamp(h.fwd.y, -1, 1)), nowBank = Math.atan2(-2 * (h.q.x * h.q.y + h.q.w * h.q.z), h.up.y), s = h.t.agility;
     this.stick.y = clamp(-(pitch - nowPitch) * 2.6 / (.85 * s), -1, 1); this.stick.x = clamp((bank - nowBank) * 2.6 / (1.25 * s), -1, 1);
     this.shown = { pitch: at.fwd, roll: at.right, yaw: this.ped };
@@ -81,12 +82,12 @@ export class Input {
   advanced(dt, h) {
     if (this.touch) return this.touchAdvanced(dt, h);
     // The arrow keys ease the stick over and it springs back when released, so a tap is a small correction.
-    const g = this.pad(), kx = this.ax('ArrowRight', 'ArrowLeft') * .6 + (g ? g.rx : 0), ky = this.ax('ArrowUp', 'ArrowDown') * .6 - (g ? g.ry : 0), ease = (a, b) => damp(a, clamp(b, -1, 1), Math.abs(b) > Math.abs(a) && !g ? 3.5 : 10, dt);
+    const g = this.pad(), kx = this.ax('ArrowRight', 'ArrowLeft') * .6 + (g ? g.rx : 0), ky = this.ax('ArrowUp', 'ArrowDown') * .6 - (g ? g.ry : 0), ease = (a, b) => damp(a, clamp(b, -1, 1), Math.abs(b) > Math.abs(a) && !g ? 2.6 : g ? 10 : 7, dt);
     this.stick.x = ease(this.stick.x, kx); this.stick.y = ease(this.stick.y, ky);
     this.coll = clamp(this.coll + (this.ax('KeyW', 'KeyS') - (g ? g.ly : 0)) * .30 * dt, 0, 1);
     this.ped = damp(this.ped, clamp(this.ax('KeyD', 'KeyA') + (g ? g.lx : 0), -1, 1), 5, dt);
     this.shown = { pitch: this.stick.y, roll: this.stick.x, yaw: this.ped };
-    return { coll: this.coll, pitch: this.stick.y, roll: this.stick.x, yaw: this.ped };
+    return { coll: this.coll, pitch: this.stick.y, roll: this.stick.x, yaw: this.ped, keep: true };
   }
   firing() { const g = this.pad(); return this.touch?.fire || this.k.has('Space') || (g && g.rt > .4); }
   missile() { const g = this.pad(), p = g && g.lt > .5, e = p && !this.pl; this.pl = p; const l = this.hit('ShiftLeft'), r = this.hit('ShiftRight'), m = this.msl || this.touch?.msl || l || r || e; this.msl = false; if (this.touch) this.touch.msl = false; return m; }
