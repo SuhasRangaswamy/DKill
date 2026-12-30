@@ -42,13 +42,27 @@ export class Plane {
     return best;
   }
 
+  // Can it climb over what lies ahead? If not, try out turns of different sizes and take the one that stays clearest of the ground.
+  escape(cmd, dt, V) {
+    this.evadeT = Math.max(0, (this.evadeT || 0) - dt); if ((this.escT = (this.escT || 0) - dt) > 0) return this.evadeT > 0; this.escT = .2;
+    const climb = lerp(5, 15, smoothstep(60, 100, V)), zoom = Math.max(0, V * V - 4200) / 28, w0 = -G * Math.tan(clamp(this.bank, -1.2, 1.2)) / Math.max(V, 40), W = .17;
+    const clear = turn => {
+      let x = this.pos.x, z = this.pos.z, k = this.yaw, w = w0, left = turn, m = 1e9;
+      for (let t = .5; t <= 15; t += .5) { const goal = Math.abs(left) < .04 ? 0 : Math.sign(left) * W; w += clamp(goal - w, -.07, .07); const a = w * .5; k += a; left -= a; x -= Math.sin(k) * V * .5; z -= Math.cos(k) * V * .5; m = Math.min(m, this.pos.y + climb * t + Math.min(zoom, 9 * t) * .8 - cmd.floor(x, z)); if (m < -400) break; }
+      return m;
+    };
+    const ahead = clear(0); if (ahead > (this.evadeT ? 25 : 0)) { this.evadeT = 0; return false; }
+    let best = -1e9; const old = this.evadeT > 0 ? this.way : null; for (const a of [.4, .8, 1.3, 1.9, 2.6, 3.2]) for (const e of [a, -a]) { const v = Math.min(clear(e), 60) - a * 6 + (old !== null && Math.abs(wrap(this.yaw + e - old)) < .5 ? 12 : 0) + (old !== null && Math.sign(e) === this.side ? 6 : 0); if (v > best) { best = v; this.pick = e; } }
+    if (best < ahead + 5) return false; this.way = this.yaw + this.pick; this.side = Math.sign(this.pick); this.evadeT = 1; return true;
+  }
   // Beginner mode: the pilot points, this flies there. It moves the same controls the advanced pilot has.
   instructor(cmd, dt) {
     const V = this.air, bank = this.bank, pitch = Math.asin(clamp(this.fwd.y, -1, 1)), path = V > 5 ? Math.asin(clamp(this.vel.y / V, -1, 1)) : 0;
     this.airbrake = 0; let yawT = cmd.yaw, pitchT = cmd.pitch, speed = cmd.speed, rudder = 0;
     const ap = cmd.slow && !this.onGround ? this.approach(cmd.bases) : null; this.assist = ap;
-    this.gearDown = this.onGround || cmd.slow && this.agl < 400 || this.agl < 6 && this.gearDown;
-    this.flap = this.onGround ? (cmd.go ? .4 : 0) : V < (cmd.slow ? 100 : 82) && (cmd.slow || this.agl < 60) ? (cmd.slow ? 1 : .4) : 0;
+    const easy = cmd.slow && !this.evadeT;
+    this.gearDown = this.onGround || easy && this.agl < 400 || this.agl < 6 && this.gearDown;
+    this.flap = this.onGround ? (cmd.go ? .4 : 0) : V < (easy ? 100 : 82) && (easy || this.agl < 60) ? (easy ? 1 : .4) : 0;
     this.guard = false; this.brake = 0;
     if (this.onGround && V < 75 && !(cmd.go && V > 52)) {
       // take-off run: keep to the centre line; when slow, turn towards where the pilot looks
@@ -64,15 +78,14 @@ export class Plane {
     // look along the flight path and pull up early
     if (!tn) if (!ap || ap.togo > 800) {
       // Samples along the curve being flown. "zoom" is the height that speed can still be traded for.
-      let steep = -9, turn = 0; const rate = -G * Math.tan(clamp(bank, -1.25, 1.25)) / Math.max(V, 40), zoom = Math.max(0, V * V - 3900) / 26;
+      let steep = -9, soon = -9; const rate = -G * Math.tan(clamp(bank, -1.25, 1.25)) / Math.max(V, 40);
       const over = (a, t) => { const d = V * t, k = this.yaw + a + clamp(a ? 0 : rate * t * .5, -1.2, 1.2); return cmd.floor(this.pos.x - Math.sin(k) * d, this.pos.z - Math.cos(k) * d) - this.pos.y; };
       for (const t of [.35, .7, 1.2, 1.8, 2.5, 3.3, 4.2, 5.4, 6.8, 8.5, 11]) {
-        const d = V * t, h = over(0, t), need = h + (ap ? -4 : 12 + V * .1) + Math.max(0, -this.vel.y) * (ap ? .5 : 1.3);
-        steep = Math.max(steep, Math.atan2(need, d) - (ap ? 0 : clamp((t - 1.2) * .035, 0, .24))); if (ap && d > ap.togo - 500) break;
-        if (!ap && !turn && t > 1.5 && need > zoom * .8 + d * .13) { const f = a => Math.max(over(a, 2.5), over(a, 4.5) * .8, over(a, 7) * .6), l = f(.7), r = f(-.7); if (Math.min(l, r) < h) turn = l < r ? 1 : -1; }
+        const d = V * t, h = over(0, t), need = h + (ap ? -4 : cmd.strafe ? -3 : 12 + V * .1) + Math.max(0, -this.vel.y) * (ap || cmd.strafe ? .5 : 1.3);
+        steep = Math.max(steep, Math.atan2(need, d) - (ap ? 0 : clamp((t - 1.2) * .035, 0, .24))); if (t < 3) soon = steep; if (ap && d > ap.togo - 500 || cmd.strafe && t > 1.1) break;                     // diving on a ground target: only the next second counts
       }
       if (ap) this.hill = steep; else if (steep + .06 > pitchT && !this.onGround && this.agl > 4) { pitchT = Math.min(.95, steep + .06); this.guard = steep > .12; if (this.guard) speed = 180; }
-      if (turn && !this.onGround) { yawT = this.yaw + turn * 1.3; this.guard = true; speed = 180; }
+      if (ap || this.onGround) this.evadeT = 0; this.evading = !ap && !this.onGround && !cmd.strafe && this.escape(cmd, dt, V); if (this.evading) { yawT = this.yaw + clamp(wrap(this.way - this.yaw), -1.3, 1.3); this.guard = true; speed = 180; pitchT = Math.min(pitchT, Math.max(soon + .06, lerp(.04, .22, smoothstep(58, 100, V)))); }      // a turn needs speed: climb only as much as the next seconds ask for
     }
     if (ap) {
       yawT = ap.yaw + clamp(ap.side * (ap.togo > 900 ? .0022 : .006), -.5, .5); const want = ap.togo > -60 && this.agl > 9 ? -.062 + clamp((ap.path - ap.y) * .004, -.09, .10) : -Math.max(.5, this.agl * .16) / Math.max(V, 30);

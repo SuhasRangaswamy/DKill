@@ -1,10 +1,15 @@
 # DKill
 
-An open-world flying game that runs in the browser, with two helicopters and a P-51D Mustang. Drone swarms hold the valleys: take off, hunt them down,
-and land to repair and rearm before the next one.
+An open-world flying game that runs in the browser, with three helicopters and a P-51D Mustang.
+
+- **Campaign:** eight missions against drones and tanks.
+- **Free flight:** no enemies. Explore, or carry cargo to remote places in the mountains.
+- **Flight school:** step-by-step lessons for every aircraft, in beginner or advanced mode.
 
 - [Run the game](#run-the-game)
 - [How to play](#how-to-play)
+- [Campaign](#campaign)
+- [Free flight and cargo](#free-flight-and-cargo)
 - [Controls](#controls)
 - [Cockpit view](#cockpit-view)
 - [Phones and tablets](#phones-and-tablets)
@@ -36,24 +41,68 @@ Opening `index.html` directly does not work: browsers block JavaScript modules l
 
 ## How to play
 
-1. Press **Play**, choose an aircraft and press **Take off**. You start in **Beginner** mode; change it under **Controls** in the start or pause menu.
+1. New to the game? Choose **Flight school**, an aircraft and a course. Lessons appear only there.
+   Otherwise choose **Campaign** and a mission, or **Free flight**. Then choose an aircraft, and in free flight a cargo, and press **Take off**.
+   You start in **Beginner** mode; change it under **Controls** in the start or pause menu.
 2. Take off. In beginner mode, hold `R` in a helicopter or `W` in the Mustang.
-3. Find a swarm. Swarms are the red marks on the minimap and compass, with the distance shown in the world.
-4. Shoot. Hold the reticle near a drone to select it, and aim at the small amber circle, which shows where the drone will be when
-   your rounds arrive. In a helicopter, keep holding until the box turns red, then fire a missile.
-5. Clear the whole swarm. That raises the threat level, and a new, harder swarm appears.
-6. Land at a base (green markers) and stay still to repair and rearm: helicopters on the helipad, the Mustang on the runway.
+3. Follow the text at the top of the screen. It says what to do next, and a diamond or an arrow shows where.
 
-You have three lives. You lose one when the airframe reaches zero, or when you hit the ground, a building, a bridge or water.
-Trees damage the aircraft, and in advanced mode flying into them at speed destroys it. You restart at the nearest base.
+## Campaign
+
+| Mission | Task |
+|---|---|
+| 1. First Contact | Shoot down three scout drones |
+| 2. Steel in the Grass | Destroy tanks on open ground |
+| 3. Silent Wings | Clear the flying wings from the mountains |
+| 4. The Convoy | Stop a column of tanks before it reaches a base |
+| 5. Two Fronts | Clear a swarm, then a group of tanks |
+| 6. Iron Ring | Break a strongpoint guarded by flak tanks |
+| 7. Mothership | Destroy the carrier drone and its escort |
+| Endless Swarms | No end, only a score. Each cleared swarm brings a harder one |
+
+Missions 1 to 7 unlock one after another. Endless Swarms is always open. In each mission you fly to the area, destroy everything there, then land at any base.
+
+- **Shoot:** hold the reticle near a target to select it, and aim at the small amber circle, which shows where it will be when your
+  rounds arrive. In a helicopter, keep holding until the box turns red, then fire a missile.
+- **Repair and rearm:** land at a base (green markers) and stay still: helicopters on the helipad, the Mustang on the runway.
+- **Lives:** you have three. You lose one when the airframe reaches zero, or when you hit the ground, a building, a bridge or water.
+  Trees damage the aircraft, and in advanced mode flying into them at speed destroys it. You restart at the nearest base.
 
 **Tips**
 
 - Keep moving. Hunters and carriers hit a hovering helicopter far more often than a moving one.
 - A flying wing only fires where its nose points. Dodge sideways during its run, and shoot as it turns away.
 - Shoot kamikazes first. They fly straight at you and explode.
+- One missile destroys a tank. Its armour stops much of the damage from helicopter guns.
+- A tank's shell is slow: keep moving sideways and it misses. Flak tanks reach high and far, so approach low behind a ridge.
+- In the Mustang, dive at a tank from about 1 km away, fire, and pull up early.
 - Tunnels and bridges are wide enough to fly through and under. See [Roads, bridges and tunnels](#roads-bridges-and-tunnels).
 - Ridges block both enemy fire and missile locks, so use them as cover.
+
+## Free flight and cargo
+
+There are no enemies, weapons, points or lives, and you restart as often as you like. Choose a cargo and one of six places to bring it, each with a landing
+platform and orange smoke. **Cargo** in the pause menu changes both at any time.
+
+| Cargo | Weight | Viper | Venom | AS350 | Mustang |
+|---|---|---|---|---|---|
+| Medical supplies (fragile) | 250 kg | Yes | Yes | Yes | As parcels |
+| Food and mail | 500 kg | Yes | Yes | Yes | As parcels |
+| Fuel drums | 900 kg | Yes | Yes | Yes | |
+| Timber | 1,400 kg | Yes | Yes | Yes | |
+| Mountain cabin | 2,600 kg | | Yes | | |
+
+**Helicopters** carry the load on a rope:
+
+1. You start with the load hooked on. Climb straight up, then fly off gently: the load swings, and a heavy one makes the helicopter slower.
+2. Fly to the diamond. The text shows the load's height, and a ring shows where it would touch down. The ring turns green over the platform.
+3. Hover and lower the load onto the platform. It unhooks by itself.
+4. The next load waits at the nearest base. Hover just above it to hook it on.
+
+`Space` releases the load at any time; hover above it to hook it again. A load that lands too hard or falls into water is lost, and a new one waits at the nearest base.
+
+**The Mustang** carries three parcels with parachutes. Fly towards the place and follow the text: it tells you when to steer, and when to press `Space`. A
+parcel counts within 70 m of the platform. Stop on a runway to load three more.
 
 ## Controls
 
@@ -61,8 +110,8 @@ Trees damage the aircraft, and in advanced mode flying into them at speed destro
 
 | Input | Action |
 |---|---|
-| `Space` | Guns |
-| `Shift` | Missile (helicopters only, needs a lock) |
+| `Space` | Guns. In free flight: release the load or drop a parcel |
+| `Shift` | Missile (helicopters in the campaign, needs a lock) |
 | Mouse | Look around the aircraft, or around the cockpit. It never steers |
 | `V` | Switch between chase view and cockpit view |
 | `T` | Change the time of day |
@@ -86,7 +135,7 @@ The helicopter hovers and levels itself, and climbs over terrain, trees and buil
 | `R` / `F` or `↑` / `↓` | Up / down |
 | `Q` / `E` | Slide left / right |
 
-The sight follows the nearest target ahead, so turn roughly towards a drone and fire.
+The sight follows the nearest target ahead, so turn roughly towards it and fire.
 
 ### Helicopters: advanced
 
@@ -132,12 +181,13 @@ move with your inputs.
 |---|---|---|
 | AH-1Z Viper | Rear (pilot) seat of the tandem cockpit | Flight and map displays, a small stores display, narrow framed canopy, the gunner ahead |
 | UH-1Y Venom | Right seat, side by side with the copilot | Two large displays per pilot, standby horizon and altimeter, keypad, centre and overhead consoles |
+| AS350 Écureuil | Right seat | Open bubble, one small panel in the middle on a narrow pedestal, wide view down past the pedals |
 | P-51D Mustang | Single seat under the bubble canopy | Black panel with working dials, K-14 gunsight, throttle quadrant on the left, long nose and wings outside |
 
 The interiors are modelled in Blender by the scripts in `assets/src/cockpits/`. The layouts are simplified, and follow published descriptions and photos:
 [US Navy fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2160217),
 [NAVAIR UH-1Y](https://www.navair.navy.mil/product/UH-1Y-Venom), [NAVAIR AH-1Z](https://www.navair.navy.mil/product/AH-1Z-Viper)
-and Wikimedia Commons photos of the three cockpits, such as *UH-1Y Glass Cockpit* by Ryo Chijiiwa. No image or model data was copied into the game.
+and Wikimedia Commons photos of the cockpits, such as *UH-1Y Glass Cockpit* by Ryo Chijiiwa. No image or model data was copied into the game.
 
 ## Phones and tablets
 
@@ -150,8 +200,9 @@ The layout adapts to the screen, from small phones to tablets, and stays clear o
 
 - **Top left:** minimap, speed, height above the ground, health bar and lives (dots). A small note appears while the rotor is slow or the landing gear is out.
 - **Top right:** centre the tilt, change the view, pause, and your score.
+- **Top centre:** the current task.
 - **Weapon buttons** show what is left. **MISSILE** turns red when it has a lock.
-- **Arrows** point to the nearest swarm (red), and to a base (green) when you are damaged or low on ammunition.
+- **Arrows** point to the current task, or to the nearest swarm in Endless Swarms (red), and to a base (green) when you are damaged or low on ammunition.
 - Controls hide when they do nothing, and their names disappear once you have used them. Large screens also show the compass.
 
 | Control | Beginner | Advanced |
@@ -161,6 +212,7 @@ The layout adapts to the screen, from small phones to tablets, and stays clear o
 | Tilt top of phone away / back | Fly forward / back | Cyclic forward / back |
 | Tilt left / right | Turn | Bank (turns the helicopter in forward flight) |
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
+| **RELEASE** or **DROP** (free flight) | Let go of the load, or drop a parcel | Same |
 | Buttons at the top right | Set the current tilt as level (crosshair), cockpit view (eye), pause | Same |
 | **START ENGINE** / **ENGINE OFF** | | Shown on the ground, and in the air if the engine is off |
 | Drag on the empty screen | Look around the aircraft or the cockpit | Same |
@@ -178,10 +230,11 @@ throttle down near a runway to land and brake. Gear and flaps move by themselves
 
 ## Flying in advanced mode
 
-Flight school runs at the bottom of the screen and checks each step. Finishing it earns 1,000 points.
+The advanced course in **Flight school** teaches these steps and checks each one. If you crash, take off again and the lesson goes on where it stopped.
 
 1. **Start up.** Keep the collective down and press `I`. Wait for the rotor to reach 100 %.
 2. **Take off.** Raise the collective slowly. The helicopter lifts at a little under half. Torque swings the nose right, so hold left pedal.
+   The AS350's rotor turns the other way: it swings left, so hold right pedal.
 3. **Hover.** Use tiny cyclic inputs. Tilt against any drift, then level. The amber line on the collective gauge marks hover power.
 4. **Transition.** Ease the cyclic forward and add collective. Lift jumps near 20 knots.
 5. **Approach.** Bring the cyclic back to slow down and lower the collective to descend.
@@ -197,9 +250,9 @@ Flight school runs at the bottom of the screen and checks each step. Finishing i
 ## Flying the Mustang
 
 In beginner mode, hold `W` until it lifts off, then turn with `A` / `D` and climb or dive with `R` / `F`. An instructor keeps it from stalling and
-steers away from terrain, but a steep dive near the ground can still end in a crash. To land, fly towards a runway and hold `S`.
+steers away from terrain, but a steep dive near the ground, or a tight valley among the highest peaks, can still end in a crash. To land, fly towards a runway and hold `S`.
 
-In advanced mode, flight school teaches these steps:
+The advanced course in **Flight school** teaches these steps:
 
 1. **Start up.** Hold `B` for the brakes and press `I`.
 2. **Take off.** Raise the throttle smoothly. The propeller pulls left, so hold right rudder. Past 100 knots, bring the stick back gently.
@@ -214,26 +267,30 @@ If it stalls, push the stick forward, add power, and level the wings once it is 
 
 ### Aircraft
 
-| | AH-1Z Viper | UH-1Y Venom | P-51D Mustang |
-|---|---|---|---|
-| Role | Fast and nimble | Tough and steady | Fastest, cannot hover |
-| Airframe | 100 | 160 | 110 |
-| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds | Six .50 calibre guns, 1,880 rounds |
-| Guided missiles | 8 | 4 | None |
-| Lands on | Helipad | Helipad | Runway |
+| | AH-1Z Viper | UH-1Y Venom | AS350 Écureuil | P-51D Mustang |
+|---|---|---|---|---|
+| Role | Fast and nimble | Tough and steady | Light and agile | Fastest, cannot hover |
+| Airframe | 100 | 160 | 85 | 110 |
+| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds | Gun pod, 500 rounds | Six .50 calibre guns, 1,880 rounds |
+| Guided missiles | 8 | 4 | 4 | None |
+| Lifts (free flight) | 1,800 kg | 3,000 kg | 1,400 kg | Three parcels |
+| Lands on | Helipad | Helipad | Helipad | Runway |
 
-### Drones
+### Drones and tanks
 
-| Drone | Behaviour | Points |
+| Enemy | Behaviour | Points |
 |---|---|---|
 | Scout | Quadcopter. Unarmed, dodges when you aim at it | 100 |
 | Hunter | Six rotors. Circles you and fires bursts | 250 |
 | Kamikaze | Small propeller-driven delta. Dives at you and explodes | 200 |
 | Flying wing | Fast stealth jet, about 12 m across. Makes gun runs, breaks away, then comes round again | 400 |
 | Carrier | Eight-rotor boss. Heavily armoured, fires long bursts and launches kamikazes | 2,000 |
+| Tank | Patrols or drives in a convoy. Slow, heavy shell | 500 |
+| Flak tank | Twin cannon with radar. Fires long bursts high into the air | 400 |
 
-Clearing a swarm adds 500 points. One of the first three swarms has a flying wing. Hunters and more flying wings join at threat level 2, kamikazes at level 3, and a carrier appears every fifth level.
-Your best score is saved in the browser.
+Clearing an area adds 500 points. Finishing a mission adds 1,000, and 500 for each life left. The browser saves your best scores and the missions you have opened.
+
+In Endless Swarms, one of the first three swarms has a flying wing. Hunters, more flying wings and tanks join at threat level 2, kamikazes at level 3, and a carrier appears every fifth level.
 
 ### Roads, bridges and tunnels
 
@@ -256,14 +313,14 @@ and dashed amber are tunnels.
 - Atmospheric scattering for the sky and distance haze, with four times of day.
 - Volumetric clouds that cast shadows and that you can fly through.
 - GPU particles for smoke, fire, sparks, rotor dust and snowfall.
-- Drones, helipads and runways modelled entirely in code, and all sound synthesised in the browser.
+- Drones, tanks, cargo, mountain outposts, helipads and runways modelled entirely in code, and all sound synthesised in the browser.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Low frame rate | Pause, open Graphics and set Quality to Low. The game also lowers its resolution by itself when it runs slowly |
-| Picture looks soft or pixelated | Pause, open Graphics and set Quality to High. When frames are slow the resolution drops to 70 % of the setting at most, and comes back when there is speed to spare. If fewer pixels do not help, it stays at the full setting |
+| Low frame rate | Pause, open Graphics and set Quality to Low. Or choose **If the game runs slowly → Lower resolution**: the game then drops to 70 % of the resolution at most, and raises it again when there is speed to spare |
+| Picture looks soft or pixelated | Pause, open Graphics, set Quality to High (matches your screen) or Ultra (sharper still, for fast graphics cards) and **If the game runs slowly** to **Keep it sharp** (the default). The resolution then never changes by itself |
 | A laptop uses the slower graphics chip | Windows Settings → System → Display → Graphics: set your browser to High performance, then restart it |
 | Stuck on the loading screen | Check the internet connection (three.js comes from a CDN) and the browser console |
 | "lacks floating-point textures" | Update the graphics driver, or use another browser |
@@ -280,7 +337,10 @@ and dashed amber are tunnels.
 | `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
 | `src/plane.js` | Mustang flight model, beginner instructor and automatic landing |
 | `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sliders and tilt sensor |
-| `src/drones.js`, `src/base.js` | Drone models and behaviour; helipads and runways |
+| `src/missions.js` | The campaign: the list of missions, their tasks, and where they take place |
+| `src/cargo.js` | Free flight: outposts, cargo, the sling and the parcels |
+| `src/drones.js`, `src/tanks.js` | Models and behaviour of the drones and tanks |
+| `src/base.js` | Helipads and runways |
 | `src/worldgen.worker.js` | Heightmap, erosion, base sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
 | `src/roadplan.js` | Plans the road routes, bridges and tunnels, and shapes the ground for them. Raise `VERSION` in the file above after changing it |
 | `src/roads.js` | Road, bridge and tunnel models, their collisions, and beginner guidance through tunnels |
@@ -293,16 +353,18 @@ and dashed amber are tunnels.
 | `assets/src/` | Blender and Python sources of the aircraft and cockpits (see below) |
 | `assets/` | Aircraft models and other assets. Sources and licences are in [assets/CREDITS.md](assets/CREDITS.md) |
 
-### Rebuilding the Mustang and the cockpits
+### Rebuilding the Mustang, the AS350 and the cockpits
 
 Only needed if you change the models. You need Blender 5.3, and Python with Pillow and numpy.
 
 ```
 python assets/src/mustang/mustang_texture.py assets/src/mustang/mustang_skin.png
 blender --background --factory-startup --python assets/src/mustang/build_mustang.py -- assets/models/mustang.glb
+blender --background --factory-startup --python assets/src/as350/build_as350.py -- assets/models/as350.glb
 
 python assets/src/cockpits/labels.py assets/src/cockpits/labels.png
 blender --background assets/src/viper/viper.blend --python assets/src/cockpits/build_cockpits.py -- viper assets/models/viper_cockpit.glb
 blender --background assets/src/venom/venom.blend --python assets/src/cockpits/build_cockpits.py -- venom assets/models/venom_cockpit.glb
+blender --background assets/src/as350/as350.blend --python assets/src/cockpits/build_cockpits.py -- as350 assets/models/as350_cockpit.glb
 blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- mustang assets/models/mustang_cockpit.glb
 ```

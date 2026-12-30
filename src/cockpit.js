@@ -1,6 +1,7 @@
 // First-person view. The interiors are modelled in Blender (assets/src/cockpits) in the same metres as the aircraft, after photographs:
 //   AH-1Z: the pilot sits in the rear seat behind a deep hood with two large displays and one small one; side-stick controls.
 //   UH-1Y: side by side, pilot on the right; two large displays each, two small ones in the middle, keyboards, pedestal, overhead panel.
+//   AS350: open bubble, pilot on the right, one small panel in the middle on a narrow pedestal.
 //   P-51D: K-14 gunsight above a black panel of round gauges, green tub, throttle quadrant on the left.
 // Drawn in its own pass with a short near plane, on top of the finished world image, through the same eye and the same head
 // direction as the world, so the window frames and the sight stay where they belong.
@@ -9,9 +10,9 @@ import { U, clamp, patch } from './shared.js';
 import { propDisc } from './plane.js';
 
 // The eye, right / up / back from the aircraft's origin, and how far below it the Blender model's zero lies.
-export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), mustang: new THREE.Vector3(0, .775, .87) };
-const DROP = { viper: -2, venom: -2, mustang: 0 };
-export const TILT = { viper: -.15, venom: -.17, mustang: -.13 };             // the head rests a little below the horizon, so the panel shows
+export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.42, -.20, -1.36), mustang: new THREE.Vector3(0, .775, .87) };
+const DROP = { viper: -2, venom: -2, as350: -2, mustang: 0 };
+export const TILT = { viper: -.15, venom: -.17, as350: -.16, mustang: -.13 };             // the head rests a little below the horizon, so the panel shows
 
 // Screens: each is a small canvas redrawn from the live flight data.
 const G = '#7dffa6', W = '#e8f2ee', A = '#ffc24b', R = '#ff5a45', C = '#63d7ff';
@@ -153,7 +154,7 @@ export class Cockpit {
     this.t -= dt; if (this.t > 0 && this.last === h.type) return; this.t = .066; this.last = h.type;
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(h.q), near = game.bases.nearest(h.pos), dots = [];
     const dot = (p, col, r) => { const x = p.x - h.pos.x, z = p.z - h.pos.z; dots.push({ x: x - 16384 * Math.round(x / 16384), z: z - 16384 * Math.round(z / 16384), c: col, r }); };
-    for (const b of game.bases.pads) dot(b, G, 6); for (const d of game.drones) dot(d.pos, R, 4);
+    for (const b of game.bases.pads) dot(b, G, 6); for (const d of game.drones) dot(d.pos, R, 4); for (const o of game.outposts.list) dot(o, C, 4); const goal = game.goal(); if (goal) dot(goal.pos, A, 7);
     const s = {
       pitch: Math.asin(clamp(h.fwd.y, -1, 1)), roll: Math.atan2(-right.y, h.up.y), speed: h.speed || 0, agl: Math.max(0, h.agl), alt: h.pos.y, vs: h.vel.y, yaw: h.yaw, turn: -h.w.y, slip: -h.vel.dot(right) / Math.max(20, h.speed || 0), warm: this.warm,
       heading: Math.round((-h.yaw * 180 / Math.PI + 720) % 360), map: game.mapImg, mx: ((h.pos.x % 16384) + 16384) % 16384, mz: ((h.pos.z % 16384) + 16384) % 16384, dots,

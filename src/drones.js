@@ -10,10 +10,13 @@ export const KIND = {
   kamikaze: { hp: 24, speed: 60, acc: 24, r: 2.8, score: 200, range: 0, name: 'KAMIKAZE' },
   wing: { hp: 95, speed: 62, acc: 12, r: 4.2, score: 400, range: 480, name: 'FLYING WING' },
   carrier: { hp: 850, speed: 11, acc: 4, r: 10.5, score: 2000, range: 900, name: 'CARRIER' },
+  // on the ground (tanks.js). armour: share of a bullet's damage that gets through; shot: shell speed; turn, elev: turret speed and highest gun angle
+  tank: { hp: 150, speed: 6.5, r: 3.6, score: 500, range: 950, name: 'TANK', armour: .35, shot: 300, dmg: 15, spread: .030, burst: 1, cool: 4.2, turn: .55, elev: .62 },
+  flak: { hp: 110, speed: 7, r: 3.4, score: 400, range: 1050, name: 'FLAK TANK', armour: .5, shot: 260, dmg: 3.2, spread: .034, burst: 10, cool: 3, turn: 1.1, elev: 1.35 },
 };
 const DARK = 0x15171a, GREY = 0x3a3f45, METAL = 0x7c8288, HULL = 0x4a4f44, ORANGE = 0xb8430c, SAND = 0x8a7a5c;
 
-class Kit {
+export class Kit {
   constructor() { this.g = []; this.glow = []; this.props = []; }
   add(geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], glow = false) {
     let g = geo.index ? geo.toNonIndexed() : geo.clone(); g.deleteAttribute('uv');

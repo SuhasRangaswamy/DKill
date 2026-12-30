@@ -3,6 +3,7 @@
     python assets/src/cockpits/labels.py assets/src/cockpits/labels.png
     blender --background assets/src/viper/viper.blend --python assets/src/cockpits/build_cockpits.py -- viper assets/models/viper_cockpit.glb [PICTURE.png]
     blender --background assets/src/venom/venom.blend --python assets/src/cockpits/build_cockpits.py -- venom assets/models/venom_cockpit.glb [PICTURE.png]
+    blender --background assets/src/as350/as350.blend --python assets/src/cockpits/build_cockpits.py -- as350 assets/models/as350_cockpit.glb [PICTURE.png]
     blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- mustang assets/models/mustang_cockpit.glb [PICTURE.png]
 
 The helicopters reuse the window frames and nose of the outside model, so the view out is the real one.
@@ -393,6 +394,68 @@ def venom():
     return hull, (2.28, EY, 1.875), (1, 0, -.18)
 
 
+def as350():
+    # Wide open bubble, pilot on the right, one small panel in the middle on a narrow pedestal.
+    hull = shell(['fuselage', 'frame'], lambda c: c.x > -.55)
+    EY = -.42
+    P.box((3.3, 1.62, .03), (1.35, 0, .735), 0x34383a)
+    P.box((.05, 1.70, 1.50), (-.60, 0, 1.48), 0x4a4f51)
+    for s in (1, -1):                       # door and side trim
+        P.box((1.02, .03, .52), (1.48, s * .895, 1.05), 0x3a3f41, bevel=.01); P.box((1.10, .03, .56), (.26, s * .905, 1.08), 0x3a3f41, bevel=.01)
+        P.box((.30, .05, .035), (1.45, s * .865, 1.22), 0x16181a, bevel=.012)
+    # panel: rounded hood over two displays, engine page and standby horizon, tilted back
+    CX = 2.55
+    P.box((.20, .86, .37), (CX + .115, .04, 1.235), BLK, (0, -.10, 0), .03)
+    hood(P, [(CX + .24, .40, 1.445, 1.10, .10), (CX + .10, .455, 1.470, 1.08, .11), (CX - .06, .465, 1.462, 1.16, .11), (CX - .10, .455, 1.448, 1.24, .10)], .014, 0x141617)
+    M = plane((CX, .0, 1.265), (0, -1, 0), (.18, 0, 1))
+    on(M)
+    P.box((.86, .32, .02), (0, 0, -.011), PAN, bevel=.004)
+    screen('flight', .200, .160, .245, .040, .018, 6); screen('map', .200, .160, -.015, .040, .018, 6)
+    screen('engine', .135, .135, -.255, .055, .015, 4); screen('horizon', .070, .070, -.255, -.075, .012, 3)
+    label('caution', .40, .026, .115, .140); label('annun', .13, .060, -.12, -.095)
+    for i in range(11):
+        toggle(-.02 + i * .036, -.090)
+    for x in (.02, .10, .18, .26, .34):
+        knob(x, -.128)
+    on(None)
+    P.cyl((CX - .07, 0, 1.478), (CX + .02, 0, 1.478), .040, 0x141617, n=20); P.cyl((CX - .072, 0, 1.478), (CX - .075, 0, 1.478), .032, 0x0a0c0d, n=20)      # compass
+    # pedestal with radios
+    P.box((.62, .26, .36), (2.32, 0, .92), 0x1b1e1f, (0, 0, 0), .02)
+    on(plane((2.30, 0, 1.103), (0, -1, 0), (1, 0, 0)))
+    label('radio', .20, .085, 0, .16); label('radio', .20, .085, 0, .05); label('cdu', .13, .09, 0, -.08); controls(.20, .10, 5, 2, 'tk')
+    for x in (-.06, .06):
+        guard(x, -.17)
+    on(None)
+    for y in (EY, -EY):
+        seat(1.16, y, 1.00, 0x33424c, .46, .64)
+    P.box((.44, 1.42, .10), (-.22, 0, 1.00), 0x33424c, bevel=.03); P.box((.09, 1.42, .66), (-.50, 0, 1.36), 0x33424c, (0, -.12, 0), .03)
+    def cyc(m):
+        m.tube([(.06, 0, 0), (.07, 0, .14), (.03, 0, .27), (-.05, 0, .36)], .015, 0x1c1e20, 10)
+        m.tube([(-.05, 0, .35), (-.065, 0, .41), (-.05, 0, .47)], [.020, .023, .024], 0x121314, 12)
+        m.box((.05, .05, .038), (-.045, 0, .495), 0x121314, (0, .3, 0), .012)
+        m.cyl((-.065, .012, .505), (-.075, .012, .519), .007, 0xa3201a, n=10); m.cyl((-.060, -.013, .507), (-.070, -.013, .520), .006, 0x5b6163, n=10)
+    moving('stick', (1.72, EY, .75), cyc)
+    def coll(m):
+        m.tube([(0, 0, 0), (.24, 0, .06), (.44, 0, .14)], .017, 0x1c1e20, 12); m.cyl((.32, 0, .092), (.43, 0, .136), .023, 0x101112, n=16)
+        m.box((.075, .07, .045), (.475, 0, .158), 0x121314, (0, -.3, 0), .012)
+        for i, (dx, dy, c) in enumerate(((-.016, .016, 0x5b6163), (.012, .016, 0xa3201a), (-.016, -.016, 0x5b6163))):
+            m.cyl((.470 + dx, dy, .178 + dx * .3), (.464 + dx, dy, .194 + dx * .3), .008, c, n=10)
+    moving('collective', (1.10, EY + .30, .92), coll)
+    for y in (EY, -EY):
+        for s, n in ((.12, 'pedal_L'), (-.12, 'pedal_R')):
+            def ped(m):
+                m.box((.02, .10, .12), (0, 0, 0), 0x6a7174, (0, .5, 0), .006); m.cyl((0, 0, -.05), (.05, 0, -.16), .011, 0x2b2f31)
+            if y == EY:
+                moving(n, (2.42, y + s, .92), ped)
+            else:
+                P.T = Matrix.Translation((2.42, y + s, .92)); ped(P); on(None)
+    # roof: fuel flow and shut-off levers ahead of the mast, headset hooks
+    P.box((.42, .20, .05), (1.45, 0, 2.235), 0x2c3032, bevel=.014)
+    for y, c in ((-.05, 0xa3201a), (0, 0xc99a16), (.05, 0x121314)):
+        P.tube([(1.52, y, 2.215), (1.60, y, 2.13)], .006, 0x9aa0a2, 6); P.ball((1.605, y, 2.122), .014, c, 10)
+    return hull, (1.36, EY, 1.80), (1, .10, -.20)
+
+
 def mustang():
     X = lambda s: 3.4 - s
     GRN, DGR = 0x55683c, 0x3e4d2e
@@ -534,14 +597,14 @@ def mustang():
     return [], (X(4.27), 0, .775), (1, 0, -.12)
 
 
-hull, eye, look = {'viper': viper, 'venom': venom, 'mustang': mustang}[KIND]()
+hull, eye, look = {'viper': viper, 'venom': venom, 'as350': as350, 'mustang': mustang}[KIND]()
 parts = [P.done(), S.done(), L.done(normals=False)]
 keep = set(hull) | set(parts) | set(nodes)
 for o in list(bpy.data.objects):
     if o not in keep:
         bpy.data.objects.remove(o)
 bpy.context.view_layer.update()
-big = [o for o in parts[:2]] + [o for o in hull if o.name == 'shell_fuselage' and KIND == 'venom']
+big = [o for o in parts[:2]] + [o for o in hull if o.name == 'shell_fuselage' and KIND in ('venom', 'as350')]
 for o in big:
     split_long(o, (.11 if KIND == 'venom' else .08) if o.name == 'interior' else .14)
 blk = [o for o in keep if 'glass' not in o.name and not o.name.startswith('scr_')]

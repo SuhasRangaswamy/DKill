@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>DKill: drone hunter</title>
+<title>DKill</title>
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,28 +40,48 @@
 
 <section id="menu" class="side" hidden>
   <h1>DKILL</h1>
-  <p class="lead">Drone swarms hold the valleys. Take an aircraft up and clear them.</p>
-  <button class="go" data-page="hangar">Play</button>
+  <p class="lead">Fight the drones, or just fly.</p>
+  <button class="mode" data-page="missions" data-start="campaign"><b>Campaign</b><span>Missions against drones and tanks</span><i id="campnow"></i></button>
+  <button class="mode" data-page="hangar" data-start="free"><b>Free flight</b><span>No enemies, no tasks</span><i id="freenow"></i></button>
+  <button class="mode" data-page="hangar" data-start="school"><b>Flight school</b><span>Step-by-step lessons</span><i id="schoolnow"></i></button>
   <button class="nav" data-page="controls"><b>Controls</b><span data-now="controls"></span></button>
   <button class="nav" data-page="graphics"><b>Graphics</b><span data-now="graphics"></span></button>
   <p class="foot" id="hometip" hidden>To play without the browser bars: tap Share, then Add to Home Screen, and open DKill from there.</p>
-  <p class="foot">Best score <b id="best">0</b></p>
+</section>
+
+<section id="missions" class="side" hidden>
+  <button class="back">Back</button>
+  <h1>Campaign</h1>
+  <div class="cards list" id="missionlist"></div>
 </section>
 
 <section id="hangar" class="side" hidden>
   <button class="back">Back</button>
   <h1>Choose your aircraft</h1>
+  <p class="lead" id="hangarlead"></p>
   <div class="cards list">
     <button data-set="heli:viper"><b>AH-1Z Viper</b><span>Fast and nimble. Chin cannon, 8 missiles.</span></button>
     <button data-set="heli:venom"><b>UH-1Y Venom</b><span>Tough and steady. Twin miniguns, 4 missiles.</span></button>
+    <button data-set="heli:as350"><b>AS350 Écureuil</b><span>Light mountain helicopter. Lifts 1,400 kg. Gun pod, 4 missiles.</span></button>
     <button data-set="heli:mustang"><b>P-51D Mustang</b><span>Fast fighter plane. Six guns. Needs a runway.</span></button>
   </div>
+  <div data-game="school"><h2>Course</h2><div class="row"><button data-set="mode:beginner">Beginner</button><button data-set="mode:advanced">Advanced</button></div></div>
   <button id="go" class="go">Take off</button>
+</section>
+
+<section id="cargo" class="side" hidden>
+  <button class="back">Back</button>
+  <h1>Cargo</h1>
+  <p class="lead" id="cargonote"></p>
+  <div class="cards" id="cargolist"></div>
+  <div id="destbox"><h2>Deliver to</h2><div class="cards" id="destlist"></div></div>
+  <button id="fly" class="go">Take off</button>
 </section>
 
 <section id="pause" class="side" hidden>
   <h1>PAUSED</h1>
   <button id="resume" class="go">Resume</button>
+  <button class="nav" data-page="cargo" data-game="free"><b>Cargo</b><span data-now="cargo"></span></button>
   <button class="nav" data-page="controls"><b>Controls</b><span data-now="controls"></span></button>
   <button class="nav" data-page="graphics"><b>Graphics</b><span data-now="graphics"></span></button>
   <button id="quit" class="plain">Leave to main menu</button>
@@ -86,7 +106,7 @@
   <div class="keys" data-keys="advanced" data-input="desk" data-craft="plane"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> throttle</p><p><kbd>Arrows</kbd> stick: <kbd>↓</kbd> raises the nose</p><p><kbd>A</kbd><kbd>D</kbd> rudder</p><p><kbd>G</kbd> gear, <kbd>R</kbd> flaps, <kbd>B</kbd> brakes</p></div>
   <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Throttle slider up: take off and fly fast. It stays where you leave it</p><p>Tilt the phone: turn, climb and dive</p><p>Drag on the empty screen: look around</p><p>Throttle slider down: slow; near a runway it lands itself, then brakes</p><p>Yaw slider: steer on the ground</p></div>
   <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Throttle slider: stays where you leave it; at the bottom it brakes on the ground</p><p>Yaw slider: steer on the ground</p><p>Tilt the phone: bank and pitch</p><p>Drag on the empty screen: look around</p><p>Gear and flaps move by themselves</p></div>
-  <div class="keys more" data-input="desk"><p><kbd>Space</kbd> guns</p><p data-input="desk" data-craft="heli"><kbd>Shift</kbd> missile</p><p><kbd>Mouse</kbd> look around</p><p><kbd>V</kbd> cockpit view</p><p><kbd>T</kbd> time of day</p><p><kbd>Esc</kbd> or <kbd>P</kbd> pause</p></div>
+  <div class="keys more" data-input="desk"><p><kbd>Space</kbd> guns; in free flight, release the cargo</p><p data-input="desk" data-craft="heli"><kbd>Shift</kbd> missile</p><p><kbd>Mouse</kbd> look around</p><p><kbd>V</kbd> cockpit view</p><p><kbd>T</kbd> time of day</p><p><kbd>Esc</kbd> or <kbd>P</kbd> pause</p></div>
   <p class="foot">Stop on a helipad (or a runway in the Mustang) to repair and rearm.</p>
 </section>
 
@@ -94,13 +114,15 @@
   <button class="back">Back</button>
   <h1>Graphics</h1>
   <h2>Quality</h2>
-  <div class="row"><button data-set="quality:low">Low</button><button data-set="quality:medium">Medium</button><button data-set="quality:high">High</button></div>
-  <p class="foot">High is sharpest. Choose Low if the game feels slow.</p>
+  <div class="row"><button data-set="quality:low">Low</button><button data-set="quality:medium">Medium</button><button data-set="quality:high">High</button><button data-set="quality:ultra">Ultra</button></div>
+  <p class="foot">High matches your screen. Ultra is sharper still, for fast graphics cards. <span id="pixels"></span></p>
+  <h2>If the game runs slowly</h2>
+  <div class="row"><button data-set="adapt:off">Keep it sharp</button><button data-set="adapt:on">Lower resolution</button></div>
   <h2>Time of day</h2>
   <div class="row"><button data-set="time:0">Morning</button><button data-set="time:1">Midday</button><button data-set="time:2">Golden</button><button data-set="time:3">Overcast</button></div>
 </section>
 
-<section id="over" class="cover dim" hidden><h1>MISSION OVER</h1><p id="final"></p><button id="again" class="go">Fly again</button><button id="tomenu" class="plain">Main menu</button></section>
+<section id="over" class="cover dim" hidden><h1 id="overtitle">MISSION OVER</h1><p id="final"></p><button id="next" class="go">Next mission</button><button id="again" class="go">Try again</button><button id="tomenu" class="plain">Main menu</button></section>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

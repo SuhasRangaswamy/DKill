@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { wrapDelta, clamp } from './shared.js';
 import { RUNWAY } from './base.js';
-const v = new THREE.Vector3(), KT = 1.94384, FT = 3.28084, G = '#8dffb0', A = '#ffc24b', R = '#ff5a45', W = '#eef4f1';
+const v = new THREE.Vector3(), KT = 1.94384, FT = 3.28084, G = '#8dffb0', A = '#ffc24b', R = '#ff5a45', W = '#eef4f1', B = '#9fdcff';
 
 export class Hud {
   constructor(c) { this.c = c; this.g = c.getContext('2d'); this.msgs = []; this.resize(); }
@@ -20,19 +20,19 @@ export class Hud {
 
   draw(game) {
     const g = this.g, H = game.heli, fx = H.fixed, W2 = this.w / 2, H2 = this.h / 2, w = this.w, h = this.h, adv = game.mode === 'advanced', cam = game.camera, T = game.input.touch, S = T ? clamp(Math.min(w / 1100, h / 560), .62, 1.1) : clamp(Math.min(w / 1280, h / 720), .72, 1.25);
-    g.setTransform(this.s, 0, 0, this.s, 0, 0); g.clearRect(0, 0, w, h); if (!game.playing) return;
+    g.setTransform(this.s, 0, 0, this.s, 0, 0); g.clearRect(0, 0, w, h); if (!game.playing) return; const free = game.free, goal = game.goal(); this.goal = goal;
     const near = game.bases.nearest(H.pos), roomy = !T || h >= 600;
     if (roomy) {                                                        // compass; a small phone has the minimap and the arrows instead
     const hd = ((-H.yaw * 180 / Math.PI) % 360 + 360) % 360, cw = T ? Math.min(230 * S, w * .2) : 230 * S; this.panel(W2 - cw, 12, cw * 2, 34);
     g.save(); g.beginPath(); g.rect(W2 - cw, 12, cw * 2, 34); g.clip();
     for (let a = -60; a <= 60; a++) { const d = Math.round(hd) + a; if (d % 10) continue; const x = W2 + (d - hd) * cw / 55, m = (d % 360 + 360) % 360; this.line(x, 38, x, d % 30 ? 43 : 46, W, 1.2); if (!(d % 30)) this.text({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[m] || String(m).padStart(3, '0'), x, 25, m % 90 ? W : A, 12, 'center'); }
     const mark = (p, col) => { let b = Math.atan2(p.x - H.pos.x, -(p.z - H.pos.z)) * 180 / Math.PI - hd; b = ((b + 540) % 360 + 360) % 360 - 180; const x = W2 + clamp(b * cw / 55, -cw + 6, cw - 6); g.fillStyle = col; g.beginPath(); g.moveTo(x - 5, 46); g.lineTo(x + 5, 46); g.lineTo(x, 39); g.fill(); };
-    for (const s of game.sites) mark(s.pos, R); mark(near.pad, G); g.restore(); this.line(W2, 46, W2, 54, A, 2); }
+    for (const s of game.sites) mark(s.pos, R); mark(near.pad, G); if (goal) mark(goal.pos, goal.col); g.restore(); this.line(W2, 46, W2, 54, A, 2); }
 
     // targets
     let seen = 0;
     for (const d of game.drones) {
-      const D = d.pos.distanceTo(H.pos); if (D > 3500) continue; const p = this.project(d.pos, cam), lock = game.lock === d, col = lock ? (game.lockT >= 1 ? R : A) : 'rgba(255,120,95,.85)';
+      const D = d.pos.distanceTo(H.pos); if (D > (d.ground ? 2200 : 3500)) continue; const p = this.project(d.pos, cam), lock = game.lock === d, col = lock ? (game.lockT >= 1 ? R : A) : 'rgba(255,120,95,.85)';
       if (!p.behind && p.x > 0 && p.x < w && p.y > 0 && p.y < h) {
         seen++; const s = clamp(d.k.r * h / D * 1.1, 9, 120); g.strokeStyle = col; g.lineWidth = lock ? 2.4 : 1.4; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(p.x + a * s, p.y + b * s * .55); g.lineTo(p.x + a * s, p.y + b * s); g.lineTo(p.x + a * s * .55, p.y + b * s); } g.stroke();
         if (!T || lock) this.text(`${d.k.name}  ${D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1) + ' km'}`, p.x, p.y - (T ? Math.max(s + 10, 34) : s + 10), col, 11, 'center'); if (d.hp < d.k.hp || d.kind === 'carrier') this.bar(p.x - 22, p.y + s + 5, 44, 3, d.hp / d.k.hp, col);
@@ -41,8 +41,11 @@ export class Hud {
       } else if (d.alert && D < 1500) { let a = Math.atan2(p.y - H2, p.x - W2); if (p.behind) a += Math.PI; const x = W2 + Math.cos(a) * Math.min(w, h) * .36, y = H2 + Math.sin(a) * Math.min(w, h) * .36; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = d.kind === 'kamikaze' ? R : 'rgba(255,120,95,.8)'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.fill(); g.restore(); }
     }
     if (T) this.guides(game, near, cam, seen); else {
-    for (const s of game.sites) if (s.pos.distanceTo(H.pos) > 1100) { const p = this.project(s.pos, cam); if (!p.behind) { this.text('◆', p.x, p.y, R, 15, 'center'); this.text((s.pos.distanceTo(H.pos) / 1000).toFixed(1) + ' km', p.x, p.y + 15, R, 11, 'center'); } }
-    { const p = this.project(v.set(near.pad.x, near.pad.y + 14, near.pad.z).addScaledVector(v.clone().set(near.pad.sin, 0, near.pad.cos), fx ? RUNWAY.z : 0).clone(), cam); if (!p.behind && near.dist > 60) { this.text((fx ? 'RUNWAY ' : 'Ⓗ ') + near.pad.name + (fx ? '  ' + String(near.pad.numbers[0]).padStart(2, '0') + ' / ' + String(near.pad.numbers[1]).padStart(2, '0') : ''), p.x, p.y, G, 12, 'center'); this.text((near.dist / 1000).toFixed(1) + ' km', p.x, p.y + 14, G, 10, 'center'); } } }
+    if (!goal) for (const s of game.sites) if (s.pos.distanceTo(H.pos) > 1100) { const p = this.project(s.pos, cam); if (!p.behind) { this.text('◆', p.x, p.y, R, 15, 'center'); this.text((s.pos.distanceTo(H.pos) / 1000).toFixed(1) + ' km', p.x, p.y + 15, R, 11, 'center'); } }
+    { const p = this.project(v.set(near.pad.x, near.pad.y + 14, near.pad.z).addScaledVector(v.clone().set(near.pad.sin, 0, near.pad.cos), fx ? RUNWAY.z : 0).clone(), cam); if (!p.behind && near.dist > 60 && !(goal && Math.hypot(goal.pos.x - near.pad.x, goal.pos.z - near.pad.z) < 160)) { this.text((fx ? 'RUNWAY ' : 'Ⓗ ') + near.pad.name + (fx ? '  ' + String(near.pad.numbers[0]).padStart(2, '0') + ' / ' + String(near.pad.numbers[1]).padStart(2, '0') : ''), p.x, p.y, G, 12, 'center'); this.text((near.dist / 1000).toFixed(1) + ' km', p.x, p.y + 14, G, 10, 'center'); } } }
+
+    if (goal) this.target(game, goal, cam, T, S);
+    if (game.game === 'free') for (const o of game.outposts.list) { const D = Math.hypot(o.x - H.pos.x, o.z - H.pos.z); if (D > 6000 || goal && Math.hypot(goal.pos.x - o.x, goal.pos.z - o.z) < 5 || T && D > 1500) continue; const p = this.project(v.set(o.x, o.y + 12, o.z).clone(), cam); if (!p.behind) { this.text(o.name, p.x, p.y, B, 11, 'center'); this.text((D / 1000).toFixed(1) + ' km', p.x, p.y + 13, B, 10, 'center'); } }
 
     // reticle
     let rx = W2, ry = H2; if (!adv) {               // where the pilot points
@@ -50,7 +53,7 @@ export class Hud {
       if (fx) { g.strokeStyle = 'rgba(238,244,241,.75)'; g.lineWidth = 1.6; g.beginPath(); g.arc(rx, ry, 9, 0, 7); g.stroke(); }
     }
     if (adv || fx) { const p = this.project(v.copy(H.pos).addScaledVector(H.fwd, 900).clone(), cam); if (p.behind) rx = -99; else { rx = p.x; ry = p.y; } }
-    if (fx) this.k14(game, rx, ry, S); else {
+    if (free) { if (!game.inside) { g.strokeStyle = 'rgba(238,244,241,.7)'; g.lineWidth = 1.6; g.beginPath(); g.arc(rx, ry, 5, 0, 7); g.stroke(); } } else if (fx) this.k14(game, rx, ry, S); else {
     g.strokeStyle = 'rgba(4,10,12,.5)'; g.lineWidth = 4; g.beginPath(); g.arc(rx, ry, 17, 0, 7); g.stroke(); g.strokeStyle = game.hitFlash > 0 ? R : G; g.lineWidth = 1.7; g.beginPath(); g.arc(rx, ry, 17, 0, 7); g.stroke(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.line(rx + a * 13, ry + b * 13, rx + a * 24, ry + b * 24, G); g.fillStyle = G; g.fillRect(rx - 1.5, ry - 1.5, 3, 3); }
     if (fx && H.assist) this.gates(game, cam);
 
@@ -62,19 +65,33 @@ export class Hud {
     row(0, 'AIRSPEED', kt + ' kt', (fx ? H.stall > .2 || !H.onGround && H.speed < 50 : H.speed > 78) ? R : W); row(1, 'HEIGHT AGL', Math.round(alt * FT) + ' ft', alt < 12 && H.vel.y < -4 ? R : W); row(2, 'CLIMB', (fpm > 0 ? '+' : '') + fpm + ' fpm', H.vel.y < -6 && H.agl < 60 ? R : W);
     if (fx) { row(3, 'THROTTLE', Math.round(H.coll * 100) + ' %' + (H.brake > .5 && H.onGround ? '  BRAKE' : ''), H.coll > 1 ? A : W); row(6, 'GEAR / FLAPS', (H.gearPos > .99 ? 'DOWN' : H.gearPos < .01 ? 'UP' : 'MOVING') + ' / ' + (H.flapPos < .02 ? 'UP' : Math.round(H.flapPos * 100) + ' %'), H.gearPos > .01 && H.gearPos < .99 ? A : W); } else row(3, 'ROTOR', Math.round(H.rpm * 100) + ' %', H.rpm < .9 ? A : W); row(4, 'ALTITUDE', Math.round(H.pos.y * FT) + ' ft'); row(5, 'HOME ' + near.pad.name, (near.dist / 1000).toFixed(1) + ' km', G);
     // weapons and health
-    const ex = w - 18 - 226 * S, ey = T || game.cockpit ? 40 + 26 * S : h - (fx ? 84 : 112) * S; this.panel(ex, ey, 226 * S, (fx ? 66 : 94) * S); this.text('AIRFRAME', ex + 12 * S, ey + 16 * S, 'rgba(238,244,241,.66)', 11 * S); this.bar(ex + 84 * S, ey + 12 * S, 130 * S, 8 * S, hp, hp > .5 ? G : hp > .25 ? A : R);
-    this.text(T ? 'GUN' : 'GUN  SPACE', ex + 12 * S, ey + 42 * S, 'rgba(238,244,241,.66)', 11 * S); this.text(String(H.ammo), ex + 214 * S, ey + 42 * S, H.ammo < 100 ? R : W, 19 * S, 'right', 700);
-    if (!fx) this.text(T ? 'MISSILE' : 'MISSILE  SHIFT', ex + 12 * S, ey + 70 * S, 'rgba(238,244,241,.66)', 11 * S); for (let i = 0; i < H.t.msl; i++) { g.fillStyle = i < H.msl ? W : 'rgba(255,255,255,.18)'; g.fillRect(ex + (210 - i * 11) * S, ey + 62 * S, 6 * S, 16 * S); }
+    const ex = w - 18 - 226 * S, ey = T || game.cockpit ? 40 + 26 * S : h - (free ? 50 : fx ? 84 : 112) * S; this.panel(ex, ey, 226 * S, (free ? 32 : fx ? 66 : 94) * S); this.text('AIRFRAME', ex + 12 * S, ey + 16 * S, 'rgba(238,244,241,.66)', 11 * S); this.bar(ex + 84 * S, ey + 12 * S, 130 * S, 8 * S, hp, hp > .5 ? G : hp > .25 ? A : R);
+    if (!free) { this.text(T ? 'GUN' : 'GUN  SPACE', ex + 12 * S, ey + 42 * S, 'rgba(238,244,241,.66)', 11 * S); this.text(String(H.ammo), ex + 214 * S, ey + 42 * S, H.ammo < 100 ? R : W, 19 * S, 'right', 700);
+    if (!fx) this.text(T ? 'MISSILE' : 'MISSILE  SHIFT', ex + 12 * S, ey + 70 * S, 'rgba(238,244,241,.66)', 11 * S); for (let i = 0; i < H.t.msl; i++) { g.fillStyle = i < H.msl ? W : 'rgba(255,255,255,.18)'; g.fillRect(ex + (210 - i * 11) * S, ey + 62 * S, 6 * S, 16 * S); } }
     // score
-    this.text(String(game.score).padStart(6, '0'), w - 20, 28, W, 25 * S, 'right', 700); this.text(`THREAT ${game.level}    KILLS ${game.kills}    LIVES ${game.lives}`, w - 20, 52, 'rgba(238,244,241,.8)', 12 * S, 'right');
+    if (free) { const C = game.cargo; if (C.count) this.text(`${C.count} DELIVERED   ${C.kg.toLocaleString('en-US')} kg`, w - 20, 28, W, 16 * S, 'right', 700); } else this.text(String(game.score).padStart(6, '0'), w - 20, 28, W, 25 * S, 'right', 700); if (!free) this.text((game.endless ? `THREAT ${game.level}    ` : '') + `KILLS ${game.kills}    LIVES ${game.lives}`, w - 20, 52, 'rgba(238,244,241,.8)', 12 * S, 'right');
     this.map(game, 18, 18, (T ? 60 : 84) * S);
     }
     // messages
-    const now = performance.now(); this.msgs = this.msgs.filter(m => m.e > now); const top = T ? this.lesson(game, roomy ? 62 : 8) + 16 * this.u : h * .24, ms = T ? this.msgs.slice(-2) : this.msgs, fs = T ? Math.max(12, 15 * this.u) : 18 * S;
+    const now = performance.now(); this.msgs = this.msgs.filter(m => m.e > now); const top = T ? this.lesson(game, this.task(goal, T, S, roomy ? 62 : 8)) + 16 * this.u : (this.task(goal, T, S, 62), h * .24), ms = T ? this.msgs.slice(-2) : this.msgs, fs = T ? Math.max(12, 15 * this.u) : 18 * S;
     ms.forEach((m, i) => { g.globalAlpha = clamp((m.e - now) / 500, 0, 1); this.text(m.t, W2, top + i * (T ? fs * 1.4 : 26), m.col, fs, 'center', 700); g.globalAlpha = 1; });
     const warn = []; if (H.vrs > .35) warn.push('VORTEX RING STATE: CYCLIC FORWARD, LOWER COLLECTIVE'); if (H.guard) warn.push('TERRAIN: CLIMBING'); if (fx) { if (H.stall > .2) warn.push('STALL: LOWER THE NOSE'); if (!H.onGround && H.agl < 40 && H.gearPos < .9 && H.speed < 70 && H.vel.y < -1) warn.push('GEAR UP'); if (H.gearDown && H.speed > 90 && !H.onGround && adv) warn.push('GEAR IS DOWN'); } else if (H.rpm < .88 && !H.onGround) warn.push('LOW ROTOR RPM'); if (!fx && H.vel.y < -9 && H.agl < 70) warn.push('SINK RATE'); if (hp < .25) warn.push('CRITICAL DAMAGE: LAND TO REPAIR'); if (game.drones.some(d => d.kind === 'kamikaze' && d.alert && d.pos.distanceTo(H.pos) < 420)) warn.push('KAMIKAZE INBOUND');
     if (now % 700 < 480) (T ? warn.slice(0, 1) : warn).forEach((t, i) => this.text(t, W2, h * .70 + i * 22, R, T ? Math.max(12, 14 * this.u) : 15 * S, 'center', 700));
     if (game.school && !T) { const s = game.school, bw = Math.min(520, w - 40), y = h - 104; this.panel(W2 - bw / 2, y, bw, 78); this.text(`FLIGHT SCHOOL  ${s.i + 1}/${s.steps.length}   ${s.steps[s.i].name}`, W2, y + 17, A, 12, 'center', 700); s.steps[s.i].text.forEach((t, i) => this.text(t, W2, y + 38 + i * 19, W, 13, 'center')); if (s.prog > 0) this.bar(W2 - bw / 2, y + 75, bw, 3, s.prog, G); }
+  }
+  // The task in words, under the compass. Returns its lower edge.
+  task(o, T, S, y) {
+    if (!o) return y; const g = this.g, W2 = this.w / 2, a = T ? Math.max(12, 14 * this.u) : 15 * S, b = T ? Math.max(11, 12 * this.u) : 12.5 * S, title = (o.step ? o.step + '   ' : '') + o.title, more = [o.low, o.text].filter(Boolean)[0] || '', max = T ? 2 * Math.min(W2 - this.edge.l - 190 * this.u, W2 - this.edge.r - (this.tools || 140) - 8) : this.w * .5;
+    g.font = `700 ${a}px "Bahnschrift","DIN Alternate","Segoe UI",sans-serif`; const f = Math.min(1, max / (g.measureText(title).width + 24)), w1 = g.measureText(title).width * f; g.font = `600 ${b}px "Bahnschrift","DIN Alternate","Segoe UI",sans-serif`; const f2 = Math.min(1, max / (g.measureText(more).width + 24)), bw = Math.max(w1, g.measureText(more).width * f2) + 28, bh = a * 1.5 + (more ? b * 1.5 : 0) + 4;
+    this.panel(W2 - bw / 2, y, bw, bh); this.text(title, W2, y + 3 + a * .8, o.col, a * f, 'center', 700); if (more) this.text(more, W2, y + 3 + a * 1.5 + b * .65, W, b * f2, 'center'); return y + bh;
+  }
+  // Where the task is: a diamond in the world, or an arrow at the edge of the view; and where a parcel would land.
+  target(game, o, cam, T, S) {
+    const g = this.g, H = game.heli, D = o.pos.distanceTo(H.pos), W2 = this.w / 2, H2 = this.h / 2, p = this.project(o.pos.clone(), cam);
+    if (o.ring) { const pts = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.283, q = this.project(v.set(o.ring.x + Math.cos(a) * (o.size || 14), o.ring.y + (o.size ? .2 : 1), o.ring.z + Math.sin(a) * (o.size || 14)).clone(), cam); if (q.behind) break; pts.push(q); } if (pts.length > 24) for (const [c, w] of [['rgba(4,10,12,.5)', 5], [Math.hypot(o.ring.x - o.pos.x, o.ring.z - o.pos.z) < (o.size ? 10 : 40) ? G : A, 2.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.stroke(); } }
+    if (T || D < Math.max(o.far || 0, 30)) return; const s = D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1) + ' km';
+    if (!p.behind && p.x > 20 && p.x < this.w - 20 && p.y > 0 && p.y < this.h) { this.text('◆', p.x, p.y, o.col, 18, 'center'); this.text(s, p.x, p.y + 17, o.col, 12, 'center'); return; }
+    let a = Math.atan2(p.y - H2, p.x - W2); if (p.behind) a += Math.PI; const k = Math.min(this.w, this.h) * .4, x = W2 + Math.cos(a) * k, y = H2 + Math.sin(a) * k; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = o.col; g.beginPath(); g.moveTo(14, 0); g.lineTo(-6, -9); g.lineTo(-6, 9); g.fill(); g.restore(); this.text(s, x - Math.cos(a) * 30, y - Math.sin(a) * 18, o.col, 12, 'center');
   }
   // ---- touch screens
   // Top left: map, speed, height, health and lives. Anything else shows only while it matters.
@@ -84,9 +101,9 @@ export class Hud {
     const put = (t, unit, yy, col) => { this.text(t, tx, yy, col, big, 'left', 700); const q = g.measureText(t).width; this.text(unit, tx + q + 4, yy + 2 * u, 'rgba(238,244,241,.75)', Math.max(10, 11 * u)); };
     put(String(kt), 'kt', y + 12 * u, (H.fixed ? H.stall > .2 || !H.onGround && H.speed < 50 : H.speed > 78) ? R : W); put(String(alt), 'ft', y + 34 * u, H.vel.y < -6 && H.agl < 60 ? R : W);
     this.bar(tx, y + 50 * u, 76 * u, 6 * u, hp, hp > .5 ? G : hp > .25 ? A : R);
-    for (let i = 0; i < 3; i++) { g.fillStyle = i < game.lives ? W : 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(tx + 4 * u + i * 13 * u, y + 66 * u, 3.6 * u, 0, 7); g.fill(); }
+    if (!game.free) for (let i = 0; i < 3; i++) { g.fillStyle = i < game.lives ? W : 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(tx + 4 * u + i * 13 * u, y + 66 * u, 3.6 * u, 0, 7); g.fill(); }
     const note = !H.fixed && game.mode === 'advanced' && H.rpm < .97 ? 'ROTOR ' + Math.round(H.rpm * 100) + '%' : H.fixed && !H.onGround && H.gearPos > .01 ? 'GEAR' : ''; if (note) this.text(note, tx + 44 * u, y + 66 * u, A, Math.max(10, 11 * u));
-    this.text(String(game.score).padStart(6, '0'), this.w - this.edge.r, y + Math.max(38, 42 * u) + 7 + 8 * u, W, Math.max(13, 16 * u), 'right', 700);
+    if (!game.free) this.text(String(game.score).padStart(6, '0'), this.w - this.edge.r, y + Math.max(38, 42 * u) + 7 + 8 * u, W, Math.max(13, 16 * u), 'right', 700);
   }
   // Which way to the swarm, and to a base when one is needed: a marker in view, otherwise an arrow.
   guides(game, near, cam, seen) {
@@ -98,8 +115,8 @@ export class Hud {
       g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(11, 0); g.lineTo(-5, -7); g.lineTo(-5, 7); g.fill(); g.restore(); this.text(km(D), x - Math.cos(a) * 26, y - Math.sin(a) * 16, col, fs, 'center');
     };
     let s = null, D = 1e9; for (const o of game.sites) { const d = o.pos.distanceTo(H.pos); if (d < D) { D = d; s = o; } }
-    if (s && !seen && D > 700) show(s.pos, R, '◆', D, D > 3200);
-    const hurt = H.hp < H.t.hp * .45 || H.ammo < H.t.gun * .1, home = hurt || H.assist || game.school && game.school.i >= 4; if (near.dist > 60 && (home || near.dist < 1200 && !H.onGround)) {
+    if (this.goal) { const o = this.goal, d = o.pos.distanceTo(H.pos); if (d > Math.max(60, o.far || 0)) show(o.pos, o.col, '◆', d, true); } else if (s && !seen && D > 700) show(s.pos, R, '◆', D, D > 3200);
+    const hurt = H.hp < H.t.hp * .45 || !game.free && H.ammo < H.t.gun * .1, home = hurt || H.assist || game.school?.steps[game.school.i].home; if (near.dist > 60 && (home || near.dist < 1200 && !H.onGround)) {
       const p = v.set(near.pad.x, near.pad.y + 14, near.pad.z); if (H.fixed) { p.x += near.pad.sin * RUNWAY.z; p.z += near.pad.cos * RUNWAY.z; }
       const q = p.clone(), e = this.project(q, cam); if (home || !e.behind) { if (home || e.x > 0 && e.x < w) show(q, G, (H.fixed ? 'RUNWAY ' : 'Ⓗ ') + near.pad.name, near.dist, true); }
     }
@@ -145,7 +162,7 @@ export class Hud {
     const g = this.g, H = game.heli, cx = x + r, cy = y + r, R0 = 3400; g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip(); g.fillStyle = 'rgba(8,16,20,.6)'; g.fillRect(x, y, r * 2, r * 2);
     g.translate(cx, cy); g.rotate(H.yaw); const k = r / R0, W8 = 16384 * k; g.globalAlpha = .72; const ox = -(((H.pos.x % 16384) + 16384) % 16384) * k, oz = -(((H.pos.z % 16384) + 16384) % 16384) * k; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) g.drawImage(game.mapImg, ox + a * W8, oz + b * W8, W8, W8); g.globalAlpha = 1;
     const dot = (p, col, s) => { let dx = wrapDelta(p.x - H.pos.x), dz = wrapDelta(p.z - H.pos.z); const q = Math.hypot(dx, dz); if (q > R0 * .93) { dx *= R0 * .93 / q; dz *= R0 * .93 / q; } g.fillStyle = col; g.beginPath(); g.arc(dx * k, dz * k, s, 0, 7); g.fill(); };
-    for (const p of game.bases.pads) dot(p, G, 4); for (const s of game.sites) dot(s.pos, 'rgba(255,90,69,.5)', 8); for (const d of game.drones) dot(d.pos, R, 2.5); g.restore();
+    for (const p of game.bases.pads) dot(p, G, 4); if (game.game === 'free') for (const o of game.outposts.list) dot(o, B, 3.5); if (this.goal) { if (this.goal.area) { g.strokeStyle = 'rgba(255,90,69,.8)'; g.lineWidth = 1.5; g.beginPath(); g.arc(wrapDelta(this.goal.pos.x - H.pos.x) * k, wrapDelta(this.goal.pos.z - H.pos.z) * k, this.goal.area * k, 0, 7); g.stroke(); } dot(this.goal.pos, this.goal.col, 5); } for (const s of game.sites) dot(s.pos, 'rgba(255,90,69,.5)', 8); for (const d of game.drones) dot(d.pos, R, 2.5); g.restore();
     g.fillStyle = W; g.beginPath(); g.moveTo(cx, cy - 8); g.lineTo(cx + 5, cy + 6); g.lineTo(cx, cy + 3); g.lineTo(cx - 5, cy + 6); g.fill(); g.strokeStyle = 'rgba(238,244,241,.5)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
   }
 }
