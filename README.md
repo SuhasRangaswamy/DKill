@@ -36,8 +36,8 @@ Opening `index.html` directly does not work: browsers block JavaScript modules l
 
 ## How to play
 
-1. Choose an aircraft and a control mode, then press **Take off**. New to it? Choose **Beginner**.
-2. Take off. In beginner mode, hold `Space` in a helicopter or `W` in the Mustang.
+1. Press **Play**, choose an aircraft and press **Take off**. You start in **Beginner** mode; change it under **Controls** in the start or pause menu.
+2. Take off. In beginner mode, hold `R` in a helicopter or `W` in the Mustang.
 3. Find a swarm. Swarms are the red marks on the minimap and compass, with the distance shown in the world.
 4. Shoot. Hold the reticle near a drone to select it, and aim at the small amber circle, which shows where the drone will be when
    your rounds arrive. In a helicopter, keep holding until the box turns red, then fire a missile.
@@ -50,6 +50,7 @@ Trees damage the aircraft, and in advanced mode flying into them at speed destro
 **Tips**
 
 - Keep moving. Hunters and carriers hit a hovering helicopter far more often than a moving one.
+- A flying wing only fires where its nose points. Dodge sideways during its run, and shoot as it turns away.
 - Shoot kamikazes first. They fly straight at you and explode.
 - Tunnels and bridges are wide enough to fly through and under. See [Roads, bridges and tunnels](#roads-bridges-and-tunnels).
 - Ridges block both enemy fire and missile locks, so use them as cover.
@@ -60,16 +61,19 @@ Trees damage the aircraft, and in advanced mode flying into them at speed destro
 
 | Input | Action |
 |---|---|
-| Left click or `F` | Gun |
-| Right click or `G` | Missile (helicopters only, needs a lock) |
+| `Space` | Guns |
+| `Shift` | Missile (helicopters only, needs a lock) |
+| Mouse | Look around the aircraft, or around the cockpit. It never steers |
 | `V` | Switch between chase view and cockpit view |
-| `Z` (hold) | Look around with the mouse (advanced, cockpit view) |
 | `T` | Change the time of day |
-| **❚❚ PAUSE** button (next to the minimap), `Esc` or `P` | Pause: controls, control mode, mouse, time of day, graphics |
+| **❚❚ PAUSE** button (next to the minimap), `Esc` or `P` | Pause. **Controls** holds flying mode, mouse and the key list; **Graphics** holds quality and time of day |
 
-The mouse pointer stays free so you can click the pause button. In beginner mode, rest the pointer at the left or right edge
-of the window to keep turning. If you prefer the game to capture the mouse, choose **Mouse: Captured** in the pause menu;
-then pause with `Esc` or `P`.
+Leave the mouse still for a moment and the view swings back ahead. Your aim does not change while you look around.
+The mouse pointer stays free so you can click the pause button. If you prefer the game to capture the mouse, choose
+**Controls → Mouse → Captured** in the start or pause menu; then pause with `Esc` or `P`.
+
+If Windows shows a "Sticky Keys" message after several quick presses of `Shift`, turn off its keyboard shortcut in
+Settings → Accessibility → Keyboard.
 
 ### Helicopters: beginner
 
@@ -77,11 +81,12 @@ The helicopter hovers and levels itself, and climbs over terrain, trees and buil
 
 | Input | Action |
 |---|---|
-| Mouse or arrow keys | Aim and turn |
-| `W` / `S` | Forward / back |
-| `A` / `D` | Slide left / right |
-| `Space` / `C` | Up / down |
-| `Shift` | Full speed |
+| `W` / `S` | Forward / back. Keep holding `W` for full speed |
+| `A` / `D` or `←` / `→` | Turn left / right |
+| `R` / `F` or `↑` / `↓` | Up / down |
+| `Q` / `E` | Slide left / right |
+
+The sight follows the nearest target ahead, so turn roughly towards a drone and fire.
 
 ### Helicopters: advanced
 
@@ -91,22 +96,22 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 |---|---|
 | `I` | Engine on / off |
 | `W` / `S` | Collective up / down (stays where you leave it) |
-| Mouse | Cyclic stick (stays where you put it) |
-| Arrow keys | Cyclic, springs back when released |
+| Arrow keys | Cyclic: tap for small corrections, hold for more. Springs back when released |
 | `A` / `D` | Left / right pedal |
-| `X` or middle click | Centre the cyclic |
 
 ### Mustang
 
 | Input | Beginner | Advanced |
 |---|---|---|
-| `W` | Take off, fly fast | Throttle up |
+| `W` | Take off, fly fast. Keep holding for full power | Throttle up |
 | `S` | Slow down; lined up with a runway, it lands itself. On the ground: brakes | Throttle down. On the ground with the throttle closed: brakes |
-| Mouse or arrow keys | Point where to go | Stick (`X` centres it) |
 | `A` / `D` | Turn left / right | Rudder |
-| `Shift` | Full power | |
+| `R` / `F` | Climb / dive | |
+| Arrow keys | Turn, climb (`↑`), dive (`↓`) | Stick: `↓` raises the nose |
 | `I` | | Engine on / off |
-| `G` / `R` / `B` | Automatic | Landing gear / flaps / wheel brakes |
+| `G` / `R` / `B` | Gear, flaps and brakes are automatic | Landing gear / flaps / wheel brakes |
+
+In beginner mode, the nose settles on the target ahead while you fire and are not steering.
 
 ### Gamepad (helicopters)
 
@@ -158,7 +163,7 @@ The layout adapts to the screen, from small phones to tablets, and stays clear o
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
 | Buttons at the top right | Set the current tilt as level (crosshair), cockpit view (eye), pause | Same |
 | **START ENGINE** / **ENGINE OFF** | | Shown on the ground, and in the air if the engine is off |
-| Drag on the screen | Aim | Look around in the cockpit |
+| Drag on the empty screen | Look around the aircraft or the cockpit | Same |
 
 In the Mustang, slide the throttle up to take off and fly fast, and tilt to turn, climb and dive. In beginner mode, slide the
 throttle down near a runway to land and brake. Gear and flaps move by themselves in both modes, and there is no missile button.
@@ -167,7 +172,7 @@ throttle down near a runway to land and brake. Gear and flaps move by themselves
 - To help with aiming, the sight follows the nearest target ahead and the gun leads it.
 - In advanced mode on a phone, a stabiliser holds the attitude you tilt to and damps drift in the hover. With a keyboard and
   mouse, advanced mode has no such help.
-- No motion sensor, or you prefer not to tilt? Choose **On-screen stick** in the pause menu. It takes over from tilting; the sliders stay.
+- No motion sensor, or you prefer not to tilt? Choose **Controls → On-screen stick** in the start or pause menu. It takes over from tilting; the sliders stay.
 - Motion sensors only work over HTTPS (such as GitHub Pages) or on `localhost`. A computer's address on your Wi-Fi
   (`http://192.168...`) will not give tilt control.
 
@@ -191,7 +196,7 @@ Flight school runs at the bottom of the screen and checks each step. Finishing i
 
 ## Flying the Mustang
 
-In beginner mode, hold `W` until it lifts off, then point the mouse where you want to go. An instructor keeps it from stalling and
+In beginner mode, hold `W` until it lifts off, then turn with `A` / `D` and climb or dive with `R` / `F`. An instructor keeps it from stalling and
 steers away from terrain, but a steep dive near the ground can still end in a crash. To land, fly towards a runway and hold `S`.
 
 In advanced mode, flight school teaches these steps:
@@ -223,10 +228,11 @@ If it stalls, push the stick forward, add power, and level the wings once it is 
 |---|---|---|
 | Scout | Quadcopter. Unarmed, dodges when you aim at it | 100 |
 | Hunter | Six rotors. Circles you and fires bursts | 250 |
-| Kamikaze | Fast flying wing. Dives at you and explodes | 200 |
+| Kamikaze | Small propeller-driven delta. Dives at you and explodes | 200 |
+| Flying wing | Fast stealth jet, about 12 m across. Makes gun runs, breaks away, then comes round again | 400 |
 | Carrier | Eight-rotor boss. Heavily armoured, fires long bursts and launches kamikazes | 2,000 |
 
-Clearing a swarm adds 500 points. Hunters join at threat level 2, kamikazes at level 3, and a carrier appears every fifth level.
+Clearing a swarm adds 500 points. One of the first three swarms has a flying wing. Hunters and more flying wings join at threat level 2, kamikazes at level 3, and a carrier appears every fifth level.
 Your best score is saved in the browser.
 
 ### Roads, bridges and tunnels
@@ -256,8 +262,8 @@ and dashed amber are tunnels.
 
 | Problem | Fix |
 |---|---|
-| Low frame rate | Pause and set Graphics to Low. The game also lowers its resolution by itself when it runs slowly |
-| Picture looks soft or pixelated | Pause and set Graphics to High. When frames are slow the resolution drops to 70 % of the setting at most, and comes back when they are fast again |
+| Low frame rate | Pause, open Graphics and set Quality to Low. The game also lowers its resolution by itself when it runs slowly |
+| Picture looks soft or pixelated | Pause, open Graphics and set Quality to High. When frames are slow the resolution drops to 70 % of the setting at most, and comes back when there is speed to spare. If fewer pixels do not help, it stays at the full setting |
 | A laptop uses the slower graphics chip | Windows Settings → System → Display → Graphics: set your browser to High performance, then restart it |
 | Stuck on the loading screen | Check the internet connection (three.js comes from a CDN) and the browser console |
 | "lacks floating-point textures" | Update the graphics driver, or use another browser |

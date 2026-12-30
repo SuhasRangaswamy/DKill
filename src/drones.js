@@ -1,12 +1,14 @@
 // Procedurally modelled drones (all geometry is built here) and their flying brains.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { patch, clamp, damp } from './shared.js';
+import { patch, clamp, damp, lerp } from './shared.js';
+import { SMOKE } from './particles.js';
 
 export const KIND = {
   scout: { hp: 28, speed: 27, acc: 16, r: 2.6, score: 100, range: 0, name: 'SCOUT' },
   hunter: { hp: 75, speed: 33, acc: 15, r: 3.8, score: 250, range: 520, name: 'HUNTER' },
   kamikaze: { hp: 24, speed: 60, acc: 24, r: 2.8, score: 200, range: 0, name: 'KAMIKAZE' },
+  wing: { hp: 95, speed: 62, acc: 12, r: 4.2, score: 400, range: 480, name: 'FLYING WING' },
   carrier: { hp: 850, speed: 11, acc: 4, r: 10.5, score: 2000, range: 900, name: 'CARRIER' },
 };
 const DARK = 0x15171a, GREY = 0x3a3f45, METAL = 0x7c8288, HULL = 0x4a4f44, ORANGE = 0xb8430c, SAND = 0x8a7a5c;
@@ -29,8 +31,22 @@ class Kit {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L))), m = A.add(B).multiplyScalar(.5);
     return this.cyl(r1, r0, L, c, m.toArray(), [e.x, e.y, e.z], 10);
   }
+  // A piece of the flying wing's skin: t runs from the middle to the wing tip, c from the leading to the trailing edge.
+  skin(c, t0, t1, c0, c1, lift = 0) {
+    const nt = Math.max(2, Math.round((t1 - t0) * 34)), nc = Math.max(2, Math.round((c1 - c0) * 14)), pos = [];
+    const at = (t, e, top, sd) => { const [a, b] = wingEdge(t), q = e * e * (1.6 - .6 * e), th = lerp(.44, .07, t) + 1.05 * Math.exp(-((t / .17) ** 2)), y = th * Math.sqrt(q) * (1 - q) * 2.6; return [sd * t * 6, (top ? y * .62 : -y * .38) + t * t * .35 + (top ? lift : -lift), a + (b - a) * q]; };
+    for (const sd of [1, -1]) for (const top of [true, false]) for (let i = 0; i < nt; i++) for (let j = 0; j < nc; j++) {
+      const f = (u, v) => at(t0 + (t1 - t0) * (i + u) / nt, c0 + (c1 - c0) * (j + v) / nc, top, sd), A = f(0, 0), B = f(1, 0), C = f(1, 1), D = f(0, 1); (sd > 0) === top ? pos.push(...A, ...D, ...B, ...B, ...D, ...C) : pos.push(...A, ...B, ...D, ...B, ...C, ...D);
+    }
+    // smooth normals: average over vertices that share a place, separately above and below
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const n = g.attributes.normal, m = new Map(), key = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]].map(x => Math.round(x * 500)).join() + (n.getY(i) > 0);
+    for (let i = 0; i < n.count; i++) { const k = key(i), v = m.get(k) || [0, 0, 0]; v[0] += n.getX(i); v[1] += n.getY(i); v[2] += n.getZ(i); m.set(k, v); } const ks = [...Array(n.count).keys()].map(key); ks.forEach((k, i) => { const v = m.get(k), l = Math.hypot(...v) || 1; n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); });
+    return this.add(g, c);
+  }
   prop(R, p, dir, axis = 'y') { this.props.push({ R, p, dir, axis }); return this; }
 }
+// Leading and trailing edge of the flying wing: swept front, saw-tooth back.
+const wingEdge = t => [-3.5 + 6 * t, t < .3 ? lerp(2.9, 1.5, t / .3) : t < .62 ? lerp(1.5, 2.5, (t - .3) / .32) : lerp(2.5, 3.2, (t - .62) / .38)];
 function propGeo(R) {                          // two twisted, tapered blades and a hub
   const pos = [];
   for (const sd of [1, -1]) for (let i = 0; i < 6; i++) {
@@ -76,6 +92,16 @@ const BUILD = {
     for (const x of [-2.5, 2.5]) { k.box(.07, 1.0, .75, GREY, [x, 0, 1.45], [.12, 0, 0]); k.light(.07, x < 0 ? 0xff1505 : 0x20ff30, [x, 0, 1.02]); }
     k.cyl(.24, .24, .55, DARK, [0, .02, 1.9], [Math.PI / 2, 0, 0]); for (const x of [-.32, .32]) k.cyl(.10, .10, .4, METAL, [x, .02, 1.85], [0, 0, Math.PI / 2]); k.prop(.95, [0, .02, 2.25], 1, 'z'); k.light(.12, 0xff7a10, [0, .3, 1.7]);
   },
+  wing(k) {
+    k.skin(0x4a535c, 0, 1, 0, 1); k.skin(0x1b1e22, 0, 1, 0, .16, .012); k.skin(0x272c31, .34, .93, .84, .985, .014); k.skin(ORANGE, .80, .86, .17, .83, .014); k.skin(0x20242a, 0, .07, .3, .97, .012);
+    for (const x of [-1, 1]) {
+      k.box(.62, .30, 1.0, DARK, [x * .98, .50, -.75], [.22, x * -.25, x * -.35]); k.box(.50, .20, .1, 0x050506, [x * .90, .47, -1.27], [.22, x * -.25, x * -.35]); k.box(.56, .16, 1.9, 0x2b3036, [x * .92, .42, .55], [.10, 0, x * -.30]);      // intakes and engine humps
+      k.box(.75, .14, .5, DARK, [x * .62, .12, 2.02], [.05, 0, 0]); k.add(new THREE.BoxGeometry(.60, .07, .06), 0xff7a10, [x * .62, .13, 2.28], [0, 0, 0], [1, 1, 1], true);                                                                    // flat exhausts
+      k.box(.34, .22, 1.5, DARK, [x * 1.5, -.24, -.5]); k.cyl(.07, .07, 1.3, METAL, [x * 1.5, -.24, -1.7], [Math.PI / 2, 0, 0]);                                                                                                         // guns
+      k.light(.09, x < 0 ? 0xff1505 : 0x20ff30, [x * 5.95, .33, 2.55]);
+    }
+    k.ball(.26, DARK, [0, -.36, -2.2]); k.light(.12, 0xff2205, [0, -.38, -2.42]); k.add(new THREE.BoxGeometry(.7, .05, .05), 0xff2205, [0, .08, -3.38], [0, 0, 0], [1, 1, 1], true); k.light(.08, 0xff1505, [0, .98, .2]);
+  },
   carrier(k) {
     k.hull([[0, -1.5], [2.2, -1.4], [3.2, -.5], [3.3, .3], [2.4, 1.1], [1.0, 1.5], [0, 1.6]], 0x2e3236, [0, 0, 0], [1, 1, 1.5]); k.box(3.2, .7, 5.2, 0x23262a, [0, 1.3, .3]); k.box(3.5, .12, .5, ORANGE, [0, 1.68, 1.8]); k.box(3.5, .12, .5, ORANGE, [0, 1.68, -1.2]);
     k.ring(7.4, .20, GREY, [0, .3, 0]); k.ring(6.7, .10, METAL, [0, -.4, 0]);
@@ -95,7 +121,7 @@ export function droneLibrary() {
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .45, roughness: .42 }), 'drone'), glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   glow.color.setScalar(9);
   const pm = patch(new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .5, side: THREE.DoubleSide }), 'drone-prop');
-  for (const n in BUILD) { const k = new Kit(); BUILD[n](k); lib[n] = { body: mergeGeometries(k.g), glow: mergeGeometries(k.glow), props: k.props, prop: propGeo(k.props[0].R), mat, glowMat: glow, propMat: pm }; }
+  for (const n in BUILD) { const k = new Kit(); BUILD[n](k); lib[n] = { body: mergeGeometries(k.g), glow: mergeGeometries(k.glow), props: k.props, prop: k.props.length ? propGeo(k.props[0].R) : null, mat, glowMat: glow, propMat: pm }; }
   return lib;
 }
 export function droneModel(kind) {
@@ -110,7 +136,41 @@ export class Drone {
     this.kind = kind; this.k = KIND[kind]; this.hp = this.k.hp; this.pos = pos.clone(); this.vel = new THREE.Vector3(); this.site = site; this.mesh = droneModel(kind); this.mesh.position.copy(pos);
     this.seed = Math.random() * 100; this.t = 0; this.cool = 1 + Math.random() * 3; this.alert = kind === 'kamikaze' && !site; this.side = Math.random() < .5 ? -1 : 1; this.launch = 6; this.burst = 0;
   }
+  // A jet with wings: it cannot hover, so it makes a gun run, breaks away, climbs and comes round again.
+  fly(dt, game) {
+    this.t += dt; const P = game.heli, k = this.k, T = game.terrain, to = d1.subVectors(P.pos, this.pos), dist = to.length(), live = !P.dead && !P.safe, hot = this.alert && live && dist < 3200;
+    if (!this.alert && live && dist < 1000) { this.site?.drones.forEach(d => { d.alert = true; }); this.alert = true; }
+    if (!this.dir) this.pos.y = Math.max(this.pos.y, T.surface(this.pos.x, this.pos.z) + 80);
+    const dir = this.dir ||= new THREE.Vector3(Math.sin(this.seed), .2, Math.cos(this.seed)).normalize(); let sp = this.air ||= k.speed * .8, want = d2, fast = k.speed * .8; this.phase ||= 'run'; this.phaseT = (this.phaseT || 0) + dt;
+    if (hot) {
+      const tt = dist / 210; d3.copy(P.vel).multiplyScalar(tt * .85).add(to);                                        // where the shots have to go
+      if (this.phase === 'run') {
+        want.copy(d3); fast = dist > 900 ? k.speed * 1.35 : k.speed;
+        // never sits on a tail for long
+        this.near = dist < 480 ? (this.near || 0) + dt : 0;
+        if (dist < 150 || this.near > 7 || this.phaseT > 4 && dist < 420 && to.dot(dir) < 0) { this.phase = 'away'; this.phaseT = this.near = 0; this.side = Math.random() < .5 ? -1 : 1; }
+      } else {                                                                                                       // past the player and out, further from a plane, which needs room to turn and meet it
+        want.copy(dir).setY(0).normalize(); const x = want.x; want.x += -want.z * this.side * .25; want.z += x * this.side * .25; want.y = clamp((P.pos.y + 50 - this.pos.y) / 160, -.2, .3); fast = k.speed * 1.2;
+        if (dist > (P.fixed ? 1500 : 620) || this.phaseT > (P.fixed ? 17 : 9)) { this.phase = 'run'; this.phaseT = 0; }
+      }
+      const aim = d3.normalize().dot(dir); this.cool -= dt;
+      if (dist < k.range && dist > 60 && this.cool <= 0 && (aim > .97 || this.burst > 0 && aim > .9)) { if (this.burst <= 0) this.burst = 8; this.burst--; this.cool = this.burst > 0 ? .11 : 1.1 / game.threat(); if (game.canSee(this.pos, P.pos)) game.enemyFire(this, dist); }
+      if (dist < 170 && (this.was || 0) >= 170) game.snd.burst(.55, 1.3, 2200, 180, 'bandpass'); this.was = dist;      // it screams past
+    } else { this.phase = 'run'; const c = this.site || this, a = this.t * .15 + this.seed; want.set(c.pos.x + Math.cos(a) * 320 - this.pos.x, c.pos.y + 25 - this.pos.y, c.pos.z + Math.sin(a) * 320 - this.pos.z); }
+    want.normalize(); for (const o of game.drones) if (o !== this) { const x = this.pos.x - o.pos.x, y = this.pos.y - o.pos.y, z = this.pos.z - o.pos.z, q = Math.hypot(x, y, z), m = (k.r + o.k.r) * 4; if (q < m && q > .01) { const f = (m - q) / m / q * 1.6; want.x += x * f; want.y += y * f; want.z += z * f; } }
+    // heading and climb are steered separately, each no faster than the wing can pull
+    const yaw = Math.atan2(dir.x, dir.z), flat = Math.hypot(want.x, want.z); let turn = Math.atan2(want.x, want.z) - yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); let climb = Math.atan2(want.y, flat);
+    const need = a => { let m = -9; for (const t of [.12, .25, .5, 1, 1.7, 2.5, 3.5, 4.8, 6.5]) { const d = sp * t, y = yaw + a + (a ? 0 : clamp((this.rate || 0) * t * .5, -.8, .8)); m = Math.max(m, Math.atan2(T.surface(this.pos.x + Math.sin(y) * d, this.pos.z + Math.cos(y) * d) + 32 - this.pos.y, d)); } return m; };
+    const n = need(0); if (n > .26) { let best = n - .04; for (const a of [.5, -.5, 1.1, -1.1, 1.8, -1.8]) { const q = need(a) + Math.abs(a - turn) * .03; if (q < best) { best = q; turn = a; } } }      // too steep to climb over: turn to the lowest way out
+    climb = clamp(Math.max(climb, n + .05), -.6, 1.1);
+    const rate = clamp(turn * 1.8, -.85, .85); this.rate = damp(this.rate || 0, rate, 3, dt); const p0 = Math.asin(clamp(dir.y, -1, 1)), p1 = p0 + clamp((climb - p0) * 3, -.7, 1.3) * dt, y1 = yaw + this.rate * dt;
+    dir.set(Math.sin(y1) * Math.cos(p1), Math.sin(p1), Math.cos(y1) * Math.cos(p1)); this.air = sp += clamp(fast - sp, -k.acc * dt, k.acc * dt); this.vel.copy(dir).multiplyScalar(sp); this.pos.addScaledVector(this.vel, dt);
+    if (this.pos.y < T.surface(this.pos.x, this.pos.z) + 1) { game.killDrone(this, false); return; }
+    const bank = Math.atan(this.rate * sp / 9.81 * .8); d3.set(Math.cos(y1) * Math.sin(bank), Math.cos(bank), -Math.sin(y1) * Math.sin(bank)); m4.lookAt(d2.set(0, 0, 0), dir, d3); qt.setFromRotationMatrix(m4); this.mesh.quaternion.slerp(qt, 1 - Math.exp(-6 * dt)); this.mesh.position.copy(this.pos);
+    if (Math.abs(bank) > .95 && dist < 1500) for (const x of [-5.9, 5.9]) { d1.set(x, .33, 2.9).applyQuaternion(this.mesh.quaternion).add(this.pos); for (let i = 0; i < 2; i++) { const b = -(i + Math.random()) / 2 * sp * dt; game.fx.emit(SMOKE, d1.x + dir.x * b, d1.y + dir.y * b, d1.z + dir.z * b, 0, 0, 0, .9, .22, .75, .8, .84, .88, .16); } }      // vapour from the tips in hard turns
+  }
   update(dt, game) {
+    if (this.kind === 'wing') { this.fly(dt, game); return; }
     this.t += dt; const P = game.heli, k = this.k, to = d1.subVectors(P.pos, this.pos), dist = to.length(), live = !P.dead && !P.safe;
     if (!this.alert && live && dist < (this.kind === 'carrier' ? 1300 : 850)) { this.site ? this.site.drones.forEach(d => { d.alert = true; }) : 0; this.alert = true; }
     const want = d2; let sp = k.speed;

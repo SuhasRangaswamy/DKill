@@ -11,7 +11,7 @@ h2 { margin: 20px 0 8px; font-size: 14px; font-weight: 600; color: var(--amber);
 .track { width: min(320px, 70vw); height: 4px; background: var(--line); }
 .track i { display: block; height: 100%; width: 0; background: var(--amber); transition: width .3s; }
 #status, .lead, .foot { color: var(--mute); margin: 0; }
-.side { position: fixed; inset: 0 auto 0 0; width: min(440px, 100vw); padding: 32px 30px; overflow-y: auto; background: rgba(9, 17, 20, .82); }
+.side { position: fixed; inset: 0 auto 0 0; width: min(440px, 100vw); padding: 32px 30px; overflow-y: auto; background: rgba(9, 17, 20, .82); color-scheme: dark; scrollbar-width: thin; }
 .side .lead { margin-top: 10px; }
 button { font: inherit; color: var(--ink); background: rgba(238, 244, 241, .06); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; cursor: pointer; text-align: left; }
 button:hover { background: rgba(238, 244, 241, .14); }
@@ -29,6 +29,14 @@ kbd { display: inline-block; font: inherit; font-size: 12px; color: var(--ink); 
 .go { display: block; width: 100%; margin-top: 20px; padding: 14px; text-align: center; font-size: 18px; font-weight: 700; color: #1b1402; background: var(--amber); border-color: var(--amber); }
 .go:hover { background: #ffd27a; }
 .cover .go { width: 260px; margin: 0; }
+.nav { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 13px 14px; }
+.nav span { margin-left: auto; font-size: 14px; color: var(--mute); }
+.nav::after, .back::before { content: ''; width: 8px; height: 8px; flex: none; border: solid var(--mute); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.back { display: inline-flex; align-items: center; gap: 8px; margin: -6px 0 14px -12px; border-color: transparent; background: none; color: var(--mute); }
+.back::before { transform: rotate(-135deg); }
+.side:not(#menu):not(#pause) h1 { font-size: 34px; }
+.cards.list { grid-template-columns: 1fr; margin-top: 18px; }
+.keys.more { margin-top: 5px; }
 .plain { margin-top: 18px; border-color: transparent; background: none; color: var(--mute); }
 .foot { margin-top: 16px; font-size: 14px; }
 
@@ -36,7 +44,8 @@ kbd { display: inline-block; font: inherit; font-size: 12px; color: var(--ink); 
 #pausebtn:hover { background: rgba(255, 194, 75, .35); border-color: var(--amber); }
 
 /* phones and tablets */
-body.touch { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+html:has(body.touch), body.touch, body.touch canvas, #touch, #touch * { touch-action: none; }
+body.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
 .side { touch-action: pan-y; }
 /* --u is set in hud.js from the screen size; everything here scales with it. --sl and --sr keep clear of the notch. */
 :root { --u: 1; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --el: max(10px, var(--sl)); --er: max(10px, var(--sr)); --eb: max(10px, calc(var(--sb) * .6)); --fire: max(66px, calc(92px * var(--u))); }
@@ -83,10 +92,10 @@ body.touch { touch-action: none; user-select: none; -webkit-user-select: none; -
 #rotate { display: none; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; place-content: center; position: fixed; inset: 0; background: var(--bg); text-align: center; padding: 24px; } }
 @media (max-height: 560px) {
-  h1 { font-size: 32px; } h2 { margin: 10px 0 6px; } .go { margin-top: 12px; padding: 10px; }
-  .side { width: min(760px, 100vw); padding: 14px max(18px, var(--sr)) 14px max(18px, var(--sl)); }
-  .side .lead { margin-top: 4px; font-size: 13px; } .cards { grid-template-columns: repeat(3, 1fr); } .cards .wide { grid-column: auto; } .cards span { font-size: 12px; }
-  .keys { grid-template-columns: 1fr 1fr; column-gap: 18px; font-size: 13px; }
-  #menu .lead { display: none; } #menu .go { position: sticky; bottom: 0; z-index: 1; width: 190px; margin: 10px 0 0 auto; box-shadow: 0 0 0 6px rgba(9, 17, 20, .9); }      /* always in reach without scrolling */
+  h1 { font-size: 32px; } h2 { margin: 12px 0 6px; } .go { margin-top: 12px; padding: 10px; } .nav { margin-top: 8px; padding: 10px 14px; } .plain { margin-top: 8px; }
+  .side { width: calc(330px + max(18px, var(--sl))); max-width: 100vw; padding: 14px 18px 14px max(18px, var(--sl)); }
+  .side .lead { margin-top: 4px; font-size: 13px; } .side .foot { margin-top: 10px; font-size: 13px; } .cards span { font-size: 12px; }
+  .side:not(#menu):not(#pause) h1 { display: inline-block; font-size: 22px; vertical-align: middle; } .back { margin: 0 4px 0 -12px; padding: 8px 12px; vertical-align: middle; }
+  .cards.list { margin-top: 8px; gap: 7px; } .cards.list button { padding: 7px 12px; } .cards.list span { margin-top: 0; }
+  #controls { width: min(620px, 100vw); } .keys { grid-template-columns: 1fr 1fr; column-gap: 18px; font-size: 13px; }
 }
-@media (max-height: 560px) and (max-width: 620px) { .cards { grid-template-columns: 1fr 1fr; } .cards .wide { grid-column: 1 / -1; } }

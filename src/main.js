@@ -16,17 +16,17 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Sound } from './audio.js';
 import { Cockpit, EYE, TILT } from './cockpit.js';
-import { Touch, isTouch } from './touch.js';
+import { Touch, isTouch, zoomed, noZoom } from './touch.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rr = a => (Math.random() - .5) * 2 * a;
 const TIMES = [{ n: 'Morning', el: 17, az: 118, cover: .17 }, { n: 'Midday', el: 48, az: 160, cover: .13 }, { n: 'Golden hour', el: 13, az: 248, cover: .16 }, { n: 'Overcast', el: 33, az: 200, cover: .55 }];
 const QUAL = { low: { px: .6, msaa: 0, steps: 26, trees: 1900, shadow: 1024, tex: 512 }, medium: { px: .8, msaa: 2, steps: 38, trees: 2700, shadow: 2048, tex: 1024 }, high: { px: 1, msaa: 4, steps: 56, trees: 3400, shadow: 2048, tex: 1024 } };
 const load = (k, d) => { try { return localStorage.getItem('dkill.' + k) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem('dkill.' + k, v); } catch { /* private window */ } };
-const _a = V(), _b = V(), _c = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const _a = V(), _b = V(), _c = V(), _v = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 class Game {
   constructor() {
-    this.canvas = $('view'); this.mode = load('mode', 'beginner'); this.type = load('heli', 'viper'); if (!TYPES[this.type]) this.type = 'viper'; const q = load('quality', isTouch ? 'low' : 'medium'); this.quality = QUAL[q] ? q : 'medium'; this.cockpit = load('view', 'chase') === 'cockpit'; this.look = { x: 0, y: 0 }; this.time = 0;
+    this.canvas = $('view'); this.mode = load('mode', 'beginner'); this.type = load('heli', 'viper'); if (!TYPES[this.type]) this.type = 'viper'; const q = load('quality', isTouch ? 'low' : 'medium'); this.quality = QUAL[q] ? q : 'medium'; this.cockpit = load('view', 'chase') === 'cockpit'; this.look = { x: 0, y: 0 }; this.head = { x: 0, y: 0 }; this.lookT = 9; this.eye = V(); this.time = 0;
     this.res = 1; this.drones = []; this.sites = []; this.bullets = []; this.bolts = []; this.missiles = []; this.wrecks = []; this.score = this.kills = 0; this.level = 1; this.lives = 3; this.lockT = 0; this.hurtK = 0; this.hitFlash = 0; this.playing = false; this.state = 'menu'; this.aim = { yaw: 0, pitch: -.08 }; this.camYaw = 0; this.menuT = 0;
   }
   async init() {
@@ -48,7 +48,7 @@ class Game {
     this.input.capture = load('mouse', 'free') === 'capture'; $('pausebtn').onclick = e => { e.currentTarget.blur(); this.pause(); };
     this.cabin = new Cockpit(); if (isTouch) this.setupTouch();
     this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); addEventListener('resize', () => this.resize()); this.wireMenu();
-    console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); $('load').hidden = true; $('menu').hidden = false; this.last = performance.now(); r.setAnimationLoop(() => this.frame());
+    console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); $('load').hidden = true; this.show('menu'); this.last = performance.now(); r.setAnimationLoop(() => this.frame());
   }
   makeMap() {                                 // shaded relief for the minimap
     const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), T = this.terrain;
@@ -62,9 +62,9 @@ class Game {
   }
   setHeli(type) { const old = this.heli; this.type = type; this.loadCabin(type); if (old) this.scene.remove(old.group); this.heli = TYPES[type].fixed ? new Plane(type, this.gltf[type], TYPES[type]) : new Heli(type, this.gltf[type]); this.input.clear(); this.scene.add(this.heli.group); this.respawn(true); }
   setTime(i) { this.timeI = (i + TIMES.length) % TIMES.length; const t = TIMES[this.timeI], el = t.el * Math.PI / 180, az = t.az * Math.PI / 180; U.uSunDir.value.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)); U.uCover.value = t.cover; U.uCamPos.value.set(0, 300, 0); this.terrain.bakeSun(); this.atmo.relight(this.scene, this.sun); this.fx.u.uSunCol.value.copy(this.atmo.sunColor); this.atmo.finalPass.uniforms.uExp.value = [1.7, 1.2, 2.3, 1.9][this.timeI]; save('time', this.timeI); }
-  applyQuality() { this.res = 1; this.asWait = 0; this.asBackoff = 10; this.asRaised = false; const q = QUAL[this.quality]; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.resize(); }
+  applyQuality() { this.res = 1; this.asWait = 0; this.asBackoff = 10; this.asRaised = this.asOff = false; this.asFrom = null; this.autoReset(); const q = QUAL[this.quality]; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.resize(); }
   // Phones have small, dense screens, so they may use more of their pixels.
-  resize() { const q = QUAL[this.quality], d = q.px * Math.min(devicePixelRatio || 1, isTouch ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); }
+  resize() { if (zoomed()) return; const q = QUAL[this.quality], d = q.px * Math.min(devicePixelRatio || 1, isTouch ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); }
 
   // Solid ground below a point. In a tunnel or under a bridge the answer depends on the height, by default the aircraft's.
   ground = (x, z, y = this.heli.pos.y) => { const q = this.roads.bore(x, z, y, 40); return q ? q.y + .06 : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.roads.deck(x, z, y)); };
@@ -74,22 +74,33 @@ class Game {
   respawn(first) {
     const h = this.heli, p = first ? this.bases.pads[0] : this.bases.nearest(h.pos).pad; h.t = TYPES[this.type]; const running = this.mode === 'beginner';
     const yaw = h.fixed ? p.yaw : p.rot - .6; if (h.fixed) this.bases.world(p, -RUNWAY.half + 45, RUNWAY.z, _a).y -= .2; else _a.set(p.x, p.y + .3, p.z);
-    h.reset(_a, yaw, running); h.hold = null; h.safe = true; this.safeT = 6; h.group.visible = true; this.aim.yaw = this.camYaw = yaw; this.aim.pitch = h.fixed ? .12 : -.08; this.service = 0; this.input.coll = 0; this.input.touch?.centreSliders(); this.input.trim.x = this.input.trim.y = 0; this.lock = null; this.lockT = 0; this.camSnap = true; this.boomT = 0;
+    h.reset(_a, yaw, running); h.hold = null; h.safe = true; this.safeT = 6; h.group.visible = true; this.aim.yaw = this.camYaw = yaw; this.aim.pitch = h.fixed ? .12 : -.08; this.service = 0; this.input.coll = 0; this.input.touch?.centreSliders(); this.lock = null; this.lockT = 0; this.camSnap = true; this.boomT = 0;
   }
   start() {
     for (const d of this.drones) this.scene.remove(d.mesh); for (const m of this.missiles) this.scene.remove(m.mesh); this.drones = []; this.sites = []; this.missiles = []; this.bullets = []; this.bolts = []; this.score = this.kills = 0; this.level = 1; this.lives = 3; this.respawn(true);
     for (let i = 0; i < 3; i++) this.newSite(i === 0); this.school = this.mode === 'advanced' ? new School(this.heli.fixed) : null; this.play();
-    const tc = this.input.touch, fx = this.heli.fixed; if (fx && this.mode === 'beginner') this.hud.say(tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Then point the mouse where you want to go.', '#ffc24b', 7); else this.hud.say(this.mode === 'advanced' ? (tc ? '' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Slide the throttle up to lift off.' : 'Hold SPACE to lift off. Hunt the red contacts.'), '#ffc24b', 6);
+    const tc = this.input.touch, fx = this.heli.fixed; if (fx && this.mode === 'beginner') this.hud.say(tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Turn with A and D, climb and dive with R and F.', '#ffc24b', 7); else this.hud.say(this.mode === 'advanced' ? (tc ? '' : 'Cold start. Flight school is at the bottom of the screen.') : (tc ? 'Slide the throttle up to lift off.' : 'Hold R to lift off. SPACE fires the gun, SHIFT a missile.'), '#ffc24b', 6);
   }
-  play() { this.state = 'play'; this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('menu').hidden = $('pause').hidden = $('over').hidden = true; this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
-  pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); this.touchUi(); $('pause').hidden = false; }
+  play() { this.state = 'play'; this.autoReset(); this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('over').hidden = true; this.show(null); this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
+  pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); this.touchUi(); this.show('pause'); }
+  // Menu pages. Controls and Graphics are shared: "Back" returns to the menu they were opened from.
+  show(page, from) {
+    document.querySelectorAll('.side').forEach(e => { e.hidden = e.id !== page; }); this.trail = from || []; if (!page) return;
+    const e = $(page); e.scrollTop = 0; (e.querySelector('.go') || e.querySelector('.back')).focus({ preventScroll: true });
+  }
+  back() { const page = this.trail.pop(), here = document.querySelector('.side:not([hidden])'); if (!page) return; this.show(page, this.trail); $(page).querySelector(`[data-page=${here.id}]`)?.focus({ preventScroll: true }); }
   gameOver() { this.state = 'over'; this.playing = false; this.input.active = false; document.exitPointerLock?.(); this.snd.mute(true); const best = Math.max(+load('best', 0), this.score); save('best', best); $('final').textContent = `${this.score.toLocaleString()} points, ${this.kills} drones, threat level ${this.level}. Best: ${best.toLocaleString()}.`; $('over').hidden = false; }
-  setMode(m) { this.mode = m; save('mode', m); const h = this.heli; if (this.state === 'pause') { this.input.coll = h.onGround ? 0 : h.fixed ? clamp(h.coll, 0, 1) : clamp(h.thrust / (9.81 * h.t.power), 0, 1); this.input.trim.x = this.input.trim.y = 0; this.aim.yaw = h.yaw; this.aim.pitch = -.08; h.hold = null; if (m === 'beginner') h.engine = true; this.school = m === 'advanced' && h.onGround ? new School(h.fixed) : null; } else h.engine = m === 'beginner', h.rpm = h.engine ? (h.fixed ? .4 : 1) : 0; this.syncMenu(); }
+  setMode(m) { this.mode = m; save('mode', m); const h = this.heli; if (this.state === 'pause') { this.input.coll = h.onGround ? 0 : h.fixed ? clamp(h.coll, 0, 1) : clamp(h.thrust / (9.81 * h.t.power), 0, 1); this.aim.yaw = h.yaw; this.aim.pitch = -.08; h.hold = null; if (m === 'beginner') h.engine = true; this.school = m === 'advanced' && h.onGround ? new School(h.fixed) : null; } else h.engine = m === 'beginner', h.rpm = h.engine ? (h.fixed ? .4 : 1) : 0; this.syncMenu(); }
 
-  syncMenu() { document.querySelectorAll('[data-set]').forEach(b => { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String({ mode: this.mode, heli: this.type, quality: this.quality, time: this.timeI, tilt: this.input.touch?.useTilt ? 'on' : 'off', mouse: this.input.capture ? 'capture' : 'free' }[k]) === v); }); const inp = isTouch ? 'touch' : 'desk', craft = TYPES[this.type].fixed ? 'plane' : 'heli'; document.body.dataset.craft = craft; document.querySelectorAll('[data-keys]').forEach(e => { e.hidden = e.dataset.keys !== this.mode || e.dataset.input !== inp || (e.dataset.craft || craft) !== craft; }); document.querySelectorAll('[data-input]:not([data-keys])').forEach(e => { e.hidden = e.dataset.input !== inp || (e.dataset.craft || craft) !== craft; }); $('best').textContent = (+load('best', 0)).toLocaleString(); }
+  syncMenu() { document.querySelectorAll('[data-set]').forEach(b => { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String({ mode: this.mode, heli: this.type, quality: this.quality, time: this.timeI, tilt: this.input.touch?.useTilt ? 'on' : 'off', mouse: this.input.capture ? 'capture' : 'free' }[k]) === v); }); const inp = isTouch ? 'touch' : 'desk', craft = TYPES[this.type].fixed ? 'plane' : 'heli'; document.body.dataset.craft = craft; document.querySelectorAll('[data-keys]').forEach(e => { e.hidden = e.dataset.keys !== this.mode || e.dataset.input !== inp || (e.dataset.craft || craft) !== craft; }); document.querySelectorAll('[data-input]:not([data-keys])').forEach(e => { e.hidden = e.dataset.input !== inp || (e.dataset.craft || craft) !== craft; }); $('best').textContent = (+load('best', 0)).toLocaleString();
+    const pick = k => document.querySelector(`[data-set^="${k}:"][aria-pressed=true]`), name = k => { const b = pick(k); return b ? (b.querySelector('b') || b).textContent : ''; };
+    const now = { controls: name('mode'), graphics: `${name('quality')}, ${name('time').toLowerCase()}`, heli: name('heli') }; document.querySelectorAll('[data-now]').forEach(e => { e.textContent = now[e.dataset.now]; });
+  }
   wireMenu() {
     document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); if (k === 'mode') this.setMode(v); if (k === 'heli') { save('heli', v); this.setHeli(v); } if (k === 'quality') { this.quality = v; save('quality', v); this.applyQuality(); } if (k === 'time') this.setTime(+v); if (k === 'mouse') { this.input.capture = v === 'capture'; save('mouse', v); } if (k === 'tilt') { this.input.touch.useTilt = v === 'on'; save('tilt', v); if (v === 'on') this.input.touch.enable(); } this.syncMenu(); }));
-    $('go').onclick = () => this.start(); $('resume').onclick = () => this.play(); $('again').onclick = () => this.start(); $('quit').onclick = $('tomenu').onclick = () => { this.state = 'menu'; this.playing = false; $('pause').hidden = $('over').hidden = true; $('menu').hidden = false; for (const d of this.drones) this.scene.remove(d.mesh); this.drones = []; this.sites = []; this.respawn(true); this.syncMenu(); };
+    document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => this.show(b.dataset.page, [...this.trail, b.closest('.side').id])));
+    document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => this.back())); addEventListener('keydown', e => { if (e.code === 'Escape' && this.state !== 'play') this.back(); });
+    $('go').onclick = () => this.start(); $('resume').onclick = () => this.play(); $('again').onclick = () => this.start(); $('quit').onclick = $('tomenu').onclick = () => { this.state = 'menu'; this.playing = false; $('over').hidden = true; this.show('menu'); for (const d of this.drones) this.scene.remove(d.mesh); this.drones = []; this.sites = []; this.respawn(true); this.syncMenu(); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); }); this.syncMenu();
   }
 
@@ -99,12 +110,12 @@ class Game {
     for (let k = 0; k < 40 && !ok; k++) { const a = Math.random() * 6.283, d = near ? 1300 + Math.random() * 500 : 1900 + Math.random() * 2200; p.set(P.x + Math.cos(a) * d, 0, P.z + Math.sin(a) * d); const g = this.terrain.surface(p.x, p.z); p.y = g + 70 + Math.random() * 70; ok = g < 1150 && this.bases.nearest(p).dist > 900 && this.sites.every(s => s.pos.distanceTo(p) > 1200); }
     const s = { pos: p, drones: [] }, L = this.level, add = (k, n) => { for (let i = 0; i < n; i++) s.drones.push(this.spawn(k, _a.set(p.x + rr(80), p.y + rr(15), p.z + rr(80)), s)); };
     if (L % 5 === 0 && !this.drones.some(d => d.kind === 'carrier')) { s.boss = true; p.y += 60; add('carrier', 1); add('scout', 2); }
-    else { add('scout', 2 + Math.min(2, L >> 2)); if (L > 1) add('hunter', 1 + Math.min(3, L >> 2)); if (L > 2) add('kamikaze', 1 + Math.min(3, L >> 3)); }
+    else { add('scout', 2 + Math.min(2, L >> 2)); if (L > 1) add('hunter', 1 + Math.min(3, L >> 2)); if (L > 1 || !near && this.sites.length === 2) add('wing', 1 + Math.min(2, L >> 2)); if (L > 2) add('kamikaze', 1 + Math.min(3, L >> 3)); }
     this.sites.push(s);
   }
   spawn(kind, p, site) { const d = new Drone(kind, p, site); this.drones.push(d); this.scene.add(d.mesh); if (!site) d.alert = true; return d; }
   killDrone(d, byPlayer) {
-    const i = this.drones.indexOf(d); if (i < 0) return; this.drones.splice(i, 1); this.scene.remove(d.mesh); const k = d.kind === 'carrier' ? 4 : d.kind === 'hunter' ? 1.5 : 1.1; this.fx.explosion(d.pos, k, d.vel); this.snd.boom(d.pos.distanceTo(this.heli.pos) / k);
+    const i = this.drones.indexOf(d); if (i < 0) return; this.drones.splice(i, 1); this.scene.remove(d.mesh); const k = d.kind === 'carrier' ? 4 : d.kind === 'hunter' || d.kind === 'wing' ? 1.6 : 1.1; this.fx.explosion(d.pos, k, d.vel); this.snd.boom(d.pos.distanceTo(this.heli.pos) / k);
     for (let n = 0; n < 4 * k; n++) this.wrecks.push({ p: d.pos.clone(), v: d.vel.clone().add(V(rr(22), Math.random() * 18, rr(22))), t: 0 });
     if (this.lock === d) { this.lock = null; this.lockT = 0; }
     if (byPlayer) { this.kills++; const s = Math.round(d.k.score * (this.mode === 'advanced' ? 1.5 : 1)); this.score += s; this.hud.say(`${d.k.name} DOWN  +${s}`, '#8dffb0', 2); }
@@ -119,13 +130,13 @@ class Game {
   lead(d) { const s = d.pos.distanceTo(this.heli.pos) / 850; return _b.copy(d.vel).sub(this.heli.vel).multiplyScalar(s).add(d.pos).clone(); }
   aimDir(out) { const { yaw, pitch } = this.aim; return out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); }
   // Fixed guns and the advanced mode sight along the nose; a beginner's helicopter gun follows the pointer.
-  aimRay() { const h = this.heli; if (this.mode === 'advanced' || h.fixed) return { o: h.pos, d: h.fwd }; return { o: this.camera.position, d: this.aimDir(V()) }; }
+  aimRay() { const h = this.heli; if (this.mode === 'advanced' || h.fixed) return { o: h.pos, d: h.fwd }; return { o: this.eye, d: this.aimDir(V()) }; }
   weapons(dt) {
-    const h = this.heli, I = this.input, ray = this.aimRay(); let best = null, bs = Math.cos(h.fixed ? .30 : this.mode === 'advanced' ? .42 : I.touch ? .42 : .20);
+    const h = this.heli, I = this.input, ray = this.aimRay(), easy = !!I.touch || !I.pad(); let best = null, bs = Math.cos(h.fixed ? .30 : this.mode === 'advanced' || easy ? .42 : .20);
     for (const d of this.drones) { const to = _b.subVectors(d.pos, ray.o), L = to.length(); if (L > 2400) continue; const c = to.dot(ray.d) / L + (d === this.lock ? .008 : 0); if (c > bs) { bs = c; best = d; } }
     if (best !== this.lock) { this.lock = best; this.lockT = 0; } h.aimAt = best;
-    if (I.touch && this.mode === 'beginner' && !h.fixed) {               // no mouse to aim up and down with: the sight follows the target
-      const to = best && _b.subVectors(best.pos, this.camera.position); this.aim.pitch = damp(this.aim.pitch, to ? clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.8, .6) : -.08, to ? 4 : 1, dt);
+    if (easy && this.mode === 'beginner' && !h.fixed) {                  // nothing to aim up and down with but a gamepad stick: the sight follows the target
+      const to = best && _b.subVectors(best.pos, this.eye); this.aim.pitch = damp(this.aim.pitch, to ? clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.8, .6) : -.08, to ? 4 : 1, dt);
     }
     if (best && (this.losT = (this.losT || 0) - dt) <= 0) { this.losT = .2; this.los = this.canSee(h.pos, best.pos); }
     if (h.fixed) { this.lockT = best && this.los && best.pos.distanceTo(h.pos) < 1100 && this.lead(best).sub(h.pos).normalize().dot(h.fwd) > Math.cos(this.gunCone()) ? 1 : best ? .2 : 0; }
@@ -137,7 +148,7 @@ class Game {
       const L = best && this.los ? this.lead(best) : null, D = L ? L.distanceTo(o) : 0;
       if (h.fixed) t.copy(this.lockT >= 1 && L ? L : _b.copy(h.pos).addScaledVector(h.fwd, 350));       // six guns set to meet 350 m ahead
       else if (this.mode === 'advanced') { if (L && D < 1300) t.copy(L); else t.copy(h.pos).addScaledVector(h.fwd, 900); }     // chin turret is slaved to the locked target
-      else { const near = L && D < 1300 && _b.subVectors(L, ray.o).normalize().dot(ray.d) > Math.cos(I.touch ? .25 : .05); if (near) t.copy(L); else t.copy(ray.o).addScaledVector(ray.d, Math.max(60, this.terrain.raycast(ray.o, ray.d, 1400))); }
+      else { const near = L && D < 1300 && _b.subVectors(L, ray.o).normalize().dot(ray.d) > Math.cos(easy ? .25 : .05); if (near) t.copy(L); else t.copy(ray.o).addScaledVector(ray.d, Math.max(60, this.terrain.raycast(ray.o, ray.d, 1400))); }
       const sp = .0035, v = t.sub(o).normalize().add(V(rr(sp), rr(sp), rr(sp))).multiplyScalar(850).add(h.vel); this.bullets.push({ p: o, v, t: 0, n: h.ammo }); this.fx.emit(FLASH, o.x, o.y, o.z, h.vel.x, h.vel.y, h.vel.z, .05, h.fixed ? .5 : 1.0, h.fixed ? .9 : 1.7, 1, .7, .35, .8); if (!h.fixed || h.ammo % 5 === 0) this.snd.gun(); h.shake = Math.max(h.shake, .05); if (h.ammo <= 0) { this.hud.say('GUN EMPTY: LAND ' + (h.fixed ? 'ON A RUNWAY' : 'ON A HELIPAD') + ' TO REARM', '#ffc24b'); break; }
     }
     if (h.fixed) I.missile();                            // no missiles on this one: swallow the button
@@ -173,7 +184,7 @@ class Game {
   toggleEngine() { const h = this.heli; h.engine = !h.engine; this.hud.say(h.engine ? 'ENGINE START' : 'ENGINE OFF', '#ffc24b', 2); }
   toggleView() { this.cockpit = !this.cockpit; this.look.x = this.look.y = 0; save('view', this.cockpit ? 'cockpit' : 'chase'); this.hud.say(this.cockpit ? 'COCKPIT VIEW' : 'CHASE VIEW', '#eef4f1', 1.5); }
   setupTouch() {
-    document.body.classList.add('touch');
+    document.body.classList.add('touch'); noZoom(() => this.resize());
     const T = this.input.touch = new Touch($('touch'), k => { if (this.state !== 'play') return; if (k === 'view') this.toggleView(); if (k === 'pause') this.pause(); if (k === 'centre') { T.recentre(); this.aim.pitch = -.08; this.look.x = this.look.y = 0; this.hud.say('TILT CENTRED', '#eef4f1', 1.2); } if (k === 'engine' && this.mode === 'advanced') this.toggleEngine(); });
     T.useTilt = load('tilt', 'on') === 'on';
     $('hometip').hidden = !!document.documentElement.requestFullscreen || !!navigator.standalone;      // iPhones have no full-screen button
@@ -197,10 +208,16 @@ class Game {
     const [hi, lo] = this.mode === 'advanced' ? ['MAX', 'IDLE'] : this.heli.fixed ? ['FAST', 'SLOW'] : ['UP', 'DOWN']; $('thr').dataset.hi = hi; $('thr').dataset.lo = lo;
     if (T.useTilt && !T.sensorSeen && T.asked && performance.now() - T.asked > 2500 && !this.warnedTilt) { this.warnedTilt = true; this.hud.say('NO MOTION SENSOR: USE THE ON-SCREEN STICK', '#ffc24b', 5); }
   }
+  // Keys are too coarse for fine aim: while the guns fire and nobody steers, the nose settles on the target ahead.
+  settle(cmd) {
+    const h = this.heli, I = this.input, d = this.lock; if (I.touch || !d || !this.los || cmd.slow || h.agl < 40 || !I.firing() || Math.abs(I.turn) > .1 || I.rise() || I.pad()) return;
+    const to = this.lead(d).sub(h.pos), L = to.length(); if (L > 1050 || L < 60 || to.divideScalar(L).dot(h.fwd) < .955) return;
+    cmd.yaw = this.aim.yaw = Math.atan2(-to.x, -to.z); cmd.pitch = this.aim.pitch = Math.asin(clamp(to.y, -.5, .6));
+  }
   planeStep(dt) {
     const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null;
     if (!active && h.onGround) { h.animate(dt); if (h.engine) h.rpm = damp(h.rpm, .38, 1, dt); return; }
-    if (this.mode === 'beginner' || !active) { cmd = active ? I.planeBeginner(this.aim, dt, h) : { yaw: h.yaw, pitch: .05, speed: 110 }; cmd.floor = this.floor; cmd.bases = this.bases; if (active) cmd.tunnel = this.tunnelGuide(dt); }
+    if (this.mode === 'beginner' || !active) { cmd = active ? I.planeBeginner(this.aim, dt, h) : { yaw: h.yaw, pitch: .05, speed: 110 }; cmd.floor = this.floor; cmd.bases = this.bases; if (active) this.settle(cmd); if (active) cmd.tunnel = this.tunnelGuide(dt); }
     else { ctl = I.planeAdvanced(dt, h); if (I.hit('KeyI')) this.toggleEngine(); }
     const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))); h.impact = 0; h.shake = damp(h.shake, 0, 3, dt); for (let i = 0; i < n; i++) { h.step(dt / n, ctl, this.ground, cmd); if (h.impact > 9 || h.strike) break; } if (!cmd) h.assist = h.gearDown && !h.onGround ? h.approach(this.bases) : null;
     h.animate(dt); if (!active) return; if (cmd) I.shown = h.ctl;
@@ -240,7 +257,7 @@ class Game {
     const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null;
     if (h.dead) { if (this.state === 'play' && (this.boomT -= dt) <= 0) { if (this.lives <= 0) this.gameOver(); else this.respawn(); } return; }
     if (h.fixed) { this.planeStep(dt); return; }
-    if (this.mode === 'beginner' || !active) cmd = active ? { ...I.beginner(this.aim, dt, 1, h), floor: this.floor, tunnel: this.tunnelGuide(dt) } : { fwd: 0, side: 0, climb: h.onGround ? -1 : 0, yaw: h.yaw, floor: this.floor }; else { ctl = I.advanced(dt, 1, h); if (I.hit('KeyI')) this.toggleEngine(); }
+    if (this.mode === 'beginner' || !active) cmd = active ? { ...I.beginner(this.aim, dt, h), floor: this.floor, tunnel: this.tunnelGuide(dt) } : { fwd: 0, side: 0, climb: h.onGround ? -1 : 0, yaw: h.yaw, floor: this.floor }; else { ctl = I.advanced(dt, h); if (I.hit('KeyI')) this.toggleEngine(); }
     if (this.state === 'menu' && !h.engine) { h.animate(dt); return; }
     const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))), sd = dt / n; h.impact = 0; h.shake = damp(h.shake, 0, 3, dt); for (let i = 0; i < n; i++) h.step(sd, ctl, this.ground, cmd); h.animate(dt); if (!active) return;
     // consequences
@@ -256,6 +273,13 @@ class Game {
     if (h.hp < h.t.hp * .4 && Math.random() < dt * 30) this.fx.emit(SMOKE, h.pos.x + rr(.4), h.pos.y + 1.4, h.pos.z + rr(.4), h.vel.x * .3, 1, h.vel.z * .3, 2.6, .5, 3.4, .06, .06, .06, .6);
     if (this.school) this.school.update(dt, this);
   }
+  // The mouse, or a finger on the empty screen, looks around the aircraft without steering it. Left alone, the view swings back ahead.
+  lookAround(dt, inside) {
+    const I = this.input, T = I.touch, L = this.look, h = this.heli, k = T ? .006 : .0045, x = T ? T.look.x : I.mx, y = T ? T.look.y : I.my; if (T) T.look.x = T.look.y = 0; I.mx = I.my = 0;
+    L.x -= x * k; L.y = clamp(L.y - y * k * .8, inside ? -.9 : -1.25, .9); if (inside) L.x = clamp(L.x, -2.4, 2.4); else L.x = Math.atan2(Math.sin(L.x), Math.cos(L.x));
+    this.lookT = x || y || T?.looking ? 0 : this.lookT + dt;
+    if (this.lookT > (I.firing() ? .5 : 2.5) && !(h.onGround && h.speed < 2)) { L.x = damp(L.x, 0, 4, dt); L.y = damp(L.y, 0, 4, dt); }
+  }
   cameraStep(dt) {
     const c = this.camera, h = this.heli;
     if (this.state === 'menu') { this.inside = false; h.body.visible = true; if (h.tailRotor) h.tailRotor.visible = h.tdisc.visible = true; this.menuT += dt; const a = this.menuT * .07 - .55; c.position.set(h.pos.x + Math.cos(a) * 17, h.pos.y + 2.2 + Math.sin(a * .6) * 1.2, h.pos.z + Math.sin(a) * 17); c.position.y = Math.max(c.position.y, this.ground(c.position.x, c.position.z) + 1.4); _a.copy(h.pos); _a.y += .8; c.up.set(0, 1, 0); c.lookAt(_a); c.setViewOffset(1000, 1000, -190, 0, 1000, 1000); return; }
@@ -263,50 +287,57 @@ class Game {
     if (this.input.hit('KeyV')) this.toggleView();
     let yaw, pitch; if (this.mode === 'beginner') { yaw = this.aim.yaw; pitch = this.aim.pitch; } else { let d = h.yaw - this.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.camYaw += d * (1 - Math.exp(-5 * dt)); yaw = this.camYaw; pitch = clamp(Math.asin(clamp(h.fwd.y, -1, 1)) * .45, -.5, .5) - .10; }
     const dir = _a.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); c.up.set(0, 1, 0);
-    const inside = this.cockpit && !h.dead && !!this.cabin.models[h.type]; this.inside = inside;
+    const inside = this.cockpit && !h.dead && !!this.cabin.models[h.type]; this.inside = inside; this.lookAround(dt, inside); const look = this.look, turned = inside ? 0 : smoothstep(0, .6, Math.hypot(look.x, look.y));
     h.body.visible = !inside; if (h.tailRotor) h.tailRotor.visible = h.tdisc.visible = !inside; const near = inside ? 2 : 1; if (c.near !== near) { c.near = near; c.updateProjectionMatrix(); }
     if (inside) {
       // One head direction for the world and the cockpit. The aircraft carries the head; the pilot turns it from there.
-      c.position.copy(EYE[h.type]).applyQuaternion(h.q).add(h.pos); const L = this.look;
-      if (this.mode === 'advanced') {                            // hold Z (or drag) to look around
-        const I = this.input, T = I.touch;
-        if (T) { L.x = clamp(L.x - T.look.x * .004, -2.2, 2.2); L.y = clamp(L.y - T.look.y * .004, -.9, .7); T.look.x = T.look.y = 0; }
-        else if (I.k.has('KeyZ')) { L.x = clamp(L.x - I.mx * .003, -2.2, 2.2); L.y = clamp(L.y - I.my * .003, -.9, .7); I.mx = I.my = 0; }
-        else { L.x = damp(L.x, 0, 8, dt); L.y = damp(L.y, 0, 8, dt); }
-      } else {                                                   // the head follows the aim, part of the way up and down so the panel stays in view
+      c.position.copy(EYE[h.type]).applyQuaternion(h.q).add(h.pos); this.eye.copy(c.position); const L = this.head;
+      if (this.mode === 'advanced') L.x = L.y = 0;
+      else {                                                     // the head follows the aim, part of the way up and down so the panel stays in view
         const a = _b.copy(dir).applyQuaternion(_q.copy(h.q).invert()), k = h.fixed ? .45 : 1;
         L.x = damp(L.x, clamp(Math.atan2(-a.x, -a.z) * k, h.fixed ? -.75 : -1.5, h.fixed ? .75 : 1.5), 14, dt); L.y = damp(L.y, clamp(Math.asin(clamp(a.y, -1, 1)) * (h.fixed ? .45 : .6), -.45, .5), 14, dt);
       }
-      c.quaternion.copy(h.q).multiply(_q.setFromEuler(_e.set(L.y + TILT[h.type], L.x, 0, 'YXZ')));
+      c.quaternion.copy(h.q).multiply(_q.setFromEuler(_e.set(clamp(L.y + look.y, -1.2, 1.2) + TILT[h.type], clamp(L.x + look.x, -2.6, 2.6), 0, 'YXZ')));
     } else if (h.fixed && this.mode === 'advanced') {             // chase view that rolls with the aeroplane
       const w = _q.copy(h.q); this.chaseQ ||= new THREE.Quaternion(); if (this.camSnap) { this.chaseQ.copy(w); this.camSnap = false; } else this.chaseQ.slerp(w, 1 - Math.exp(-6 * dt));
-      c.position.set(0, 3.6, 17 + Math.min(5, h.speed * .03)).applyQuaternion(this.chaseQ).add(h.pos); c.quaternion.copy(this.chaseQ).multiply(_q.setFromEuler(_e.set(-.06, 0, 0)));
+      this.chaseQ2 = (this.chaseQ2 || new THREE.Quaternion()).copy(this.chaseQ).multiply(_q.setFromEuler(_e.set(look.y, look.x, 0, 'YXZ')));
+      c.position.set(0, lerp(3.6, 1.2, turned), 17 + Math.min(5, h.speed * .03)).applyQuaternion(this.chaseQ2).add(h.pos); c.quaternion.copy(this.chaseQ2).multiply(_q.setFromEuler(_e.set(-.06, 0, 0, 'YXZ')));
       const g = this.ground(c.position.x, c.position.z) + 1.4; if (c.position.y < g) c.position.y = g;
     } else {
-      const back = (h.fixed ? 17 : 20) + Math.min(5, h.speed * .05), want = _b.copy(h.pos).addScaledVector(dir, -back); want.y += h.fixed ? 4.2 : 6; const g = this.ground(want.x, want.z) + 1.6; if (want.y < g) want.y = g;
-      this.camOff = this.camOff || V(); const off = want.sub(h.pos); if (this.camSnap) { this.camOff.copy(off); this.camSnap = false; } else this.camOff.lerp(off, 1 - Math.exp(-14 * dt)); c.position.copy(h.pos).add(this.camOff); c.lookAt(_c.copy(c.position).add(dir));
+      const back = (h.fixed ? 17 : 20) + Math.min(5, h.speed * .05), up = h.fixed ? 4.2 : 6; this.eye.copy(h.pos).addScaledVector(dir, -back).y += up;
+      // looking around swings the camera about the aircraft and brings the aircraft to the middle of the picture
+      const p2 = clamp(pitch + look.y, -1.35, 1), y2 = yaw + look.x; dir.set(-Math.sin(y2) * Math.cos(p2), Math.sin(p2), -Math.cos(y2) * Math.cos(p2)); const want = _b.copy(h.pos).addScaledVector(dir, -back); want.y += lerp(up, 1, turned); const g = this.ground(want.x, want.z) + 1.6; if (want.y < g) want.y = g;
+      this.camOff = this.camOff || V(); const off = want.sub(h.pos); if (this.camSnap) { this.camOff.copy(off); this.camSnap = false; } else this.camOff.lerp(off, 1 - Math.exp(-14 * dt)); c.position.copy(h.pos).add(this.camOff); _c.copy(c.position).addScaledVector(dir, back); if (turned) _c.lerp(_v.copy(h.pos).setY(h.pos.y + 1), turned); c.lookAt(_c);
       if (this.mode === 'advanced') c.rotateZ(Math.atan2(-V(1, 0, 0).applyQuaternion(h.q).y, 1) * -.25);
     }
     if (!inside) this.roads.camera(c.position, h.pos);
     const s = h.shake * .02; if (s > 1e-4) { c.rotateX(rr(s)); c.rotateY(rr(s)); } const f = inside ? (c.aspect < 1.2 ? 82 : 72) : 62 + clamp(h.speed - 40, 0, 40) * .2; if (Math.abs(c.fov - f) > .05) { c.fov = damp(c.fov, f, inside ? 12 : 2, dt); c.updateProjectionMatrix(); }
   }
   frame() {
-    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000); this.ms = lerp(this.ms || 16, Math.min(now - this.last, 100), .05); this.last = now; if (this.state === 'pause' && !this.once) return; this.once = false; if (this.input.touch && this.state === 'play' && innerHeight > innerWidth) return;   // held upright: wait
-    this.autoScale(dt); this.tick(dt); this.render();
+    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000), ms = now - this.last; this.last = now; if (this.state === 'pause' && !this.once) return; this.once = false; if (this.input.touch && this.state === 'play' && innerHeight > innerWidth) return;   // held upright: wait
+    this.autoScale(ms); this.tick(dt); this.render();
   }
   // Hold a playable frame rate on slow graphics chips by rendering fewer pixels.
-  autoScale(dt) {
-    if (this.state !== 'play' || document.hidden) { this.asT = 0; return; } this.asT = (this.asT || 0) + dt; if (this.asT < 2.5) return; this.asT = 0;
-    // A 60 Hz screen never draws a frame faster than 16.7 ms, so anything under 18 ms has to count as room to spare.
-    this.asWait = Math.max(0, (this.asWait || 0) - 2.5);
-    let r = this.res;
-    if (this.ms > 27) {
-      r = Math.max(.7, this.res - .1);
-      if (this.asRaised) { this.asWait = this.asBackoff || 10; this.asBackoff = Math.min(160, this.asWait * 2); }   // the last step up was too much
+  autoScale(ms) {
+    if (this.state !== 'play' || document.hidden) { this.autoReset(); return; }
+    ms = Math.min(ms, 100); if (this.asHold > 0) { this.asHold -= ms / 1000; return; }
+    this.asT += ms / 1000; this.asN++; if (this.asT < 2.5) return;
+    const avg = this.asT / this.asN * 1000; this.asT = this.asN = 0; this.asWait = Math.max(0, this.asWait - 2.5); let r = this.res;
+    if (avg > 27) {
+      if (this.asOff) return;
+      if (this.res > .71) {
+        if (!this.asFrom) this.asFrom = { res: this.res, ms: avg }; r = Math.max(.7, this.res - .1);
+        if (this.asRaised) { this.asWait = this.asBackoff; this.asBackoff = Math.min(160, this.asWait * 2); }   // the last step up was too much
+      } else if (this.asFrom && avg > this.asFrom.ms * .92) { r = this.asFrom.res; this.asOff = true; }          // fewer pixels did not help (a 30 Hz limit, or a slow processor): keep the sharp picture
       this.asRaised = false;
-    } else if (this.ms < 18 && !this.asWait && this.res < 1) { r = Math.min(1, this.res + .1); this.asRaised = true; }
+    } else {
+      this.asFrom = null; const up = Math.min(1, this.res + .1);
+      if (!this.asWait && this.res < 1 && avg * (up / this.res) ** 2 < 25.5) { r = up; this.asRaised = true; }    // go back up when the larger picture should still be fast enough
+    }
     if (Math.abs(r - this.res) > .01) { this.res = r; this.resize(); }
   }
+  // Start measuring afresh: frames drawn in a menu, or just after one, say nothing about the speed of the game.
+  autoReset() { this.asT = this.asN = 0; this.asHold = 1.5; }
   tick(dt) {
     this.frameDt = dt; U.uTime.value += dt; this.time += dt; const I = this.input;
     if (this.state === 'play') { if (I.hit('Escape') || I.hit('KeyP')) { this.pause(); return; } if (I.hit('KeyT')) { this.setTime(this.timeI + 1); this.hud.say(TIMES[this.timeI].n, '#eef4f1', 2); } if (I.hit('KeyH')) { this.pause(); return; } }
@@ -335,8 +366,8 @@ class School {
     this.i = 0; this.prog = 0; this.steps = [
       { name: 'START UP', text: ['Press I to start the engine. Keep the collective down (S).', 'Wait for the rotor to reach 100 %.'], ok: h => h.rpm > .97, hold: .3 },
       { name: 'LIFT OFF', text: ['Raise the collective slowly with W until the skids leave the ground.', 'Torque swings the nose right: hold it straight with left pedal (A).'], ok: h => !h.onGround && h.agl > 1.5, hold: .5 },
-      { name: 'HOVER', text: ['Hold 5 to 80 ft with little drift for 5 seconds. Tiny cyclic inputs (mouse or arrows).', 'Stop drift by tilting against it, then level. X centres the stick.'], ok: h => h.agl > 1.5 && h.agl < 25 && h.speed < 3.5, hold: 5 },
-      { name: 'TRANSITION', text: ['Ease the cyclic forward and add a little collective.', 'Lift jumps near 20 kt (translational lift). Accelerate past 60 kt.'], ok: h => h.speed > 31, hold: 1 },
+      { name: 'HOVER', text: ['Hold 5 to 80 ft with little drift for 5 seconds. Tap the arrow keys for tiny cyclic inputs.', 'Stop drift by tilting against it, then level.'], ok: h => h.agl > 1.5 && h.agl < 25 && h.speed < 3.5, hold: 5 },
+      { name: 'TRANSITION', text: ['Ease the cyclic forward (up arrow) and add a little collective.', 'Lift jumps near 20 kt (translational lift). Accelerate past 60 kt.'], ok: h => h.speed > 31, hold: 1 },
       { name: 'APPROACH', text: ['Return towards a helipad (green marker). Cyclic back to slow down, collective down to descend.', 'Below 20 kt keep the descent under 1,000 fpm, or you sink into your own downwash.'], ok: (h, g) => g.bases.nearest(h.pos).dist < 120 && h.speed < 10, hold: .5 },
       { name: 'LAND', text: ['Come to a hover over the pad, then lower the collective gently.', 'Touch down below 400 fpm without sideways drift, then collective fully down.'], ok: h => h.onGround && h.coll < .15, hold: 1 },
     ];
@@ -352,7 +383,7 @@ class School {
   plane() {
     const t = isTouch; this.i = 0; this.prog = 0; this.steps = [
       { name: 'START UP', text: t ? ['Tap START ENGINE. Leave the throttle slider at the bottom.', 'The brakes hold while the throttle is closed.'] : ['Press I to start the engine. Hold B for the brakes.', 'Look around: the instruments are live in the cockpit (V).'], ok: h => h.engine && h.rpm > .34, hold: 1 },
-      { name: 'TAKE-OFF', text: t ? ['Slide the throttle to the top and steer with the yaw slider.', 'Past 100 kt tilt back gently and let it fly off.'] : ['Throttle up smoothly with W. The propeller pulls left: hold right rudder (D).', 'Past 100 kt bring the stick back gently and let it fly off.'], ok: h => !h.onGround && h.agl > 18, hold: .5 },
+      { name: 'TAKE-OFF', text: t ? ['Slide the throttle to the top and steer with the yaw slider.', 'Past 100 kt tilt back gently and let it fly off.'] : ['Throttle up smoothly with W. The propeller pulls left: hold right rudder (D).', 'Past 100 kt bring the stick back gently (down arrow) and let it fly off.'], ok: h => !h.onGround && h.agl > 18, hold: .5 },
       { name: 'CLEAN UP', text: t ? ['Gear and flaps move by themselves.', 'Climb gently to 500 ft.'] : ['Gear up with G, flaps up with R. Climb gently, never below 120 kt.', 'Pass 500 ft above the ground.'], ok: h => h.gearPos < .1 && h.agl > 150, hold: .5 },
       { name: 'TURN', text: ['Roll into a bank, then pull to bring the nose round.', 'Turn through 90 degrees. If it shudders you are pulling too hard: ease off.'], ok: (h, g, s) => { s.y0 ??= h.yaw; return Math.abs(Math.atan2(Math.sin(h.yaw - s.y0), Math.cos(h.yaw - s.y0))) > 1.5; }, hold: .3 },
       { name: 'APPROACH', text: t ? ['Fly back and line up with a runway (green marker).', 'Slide the throttle down to slow below 150 kt.'] : ['Line up with a runway (green marker). Throttle back below 160 kt.', 'Gear down (G), flaps down (R, twice). Fly through the green gates.'], ok: h => !!h.assist && h.gearPos > .9 && h.speed < 82 && h.agl < 260, hold: 1 },

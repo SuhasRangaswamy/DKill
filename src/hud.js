@@ -45,8 +45,8 @@ export class Hud {
     { const p = this.project(v.set(near.pad.x, near.pad.y + 14, near.pad.z).addScaledVector(v.clone().set(near.pad.sin, 0, near.pad.cos), fx ? RUNWAY.z : 0).clone(), cam); if (!p.behind && near.dist > 60) { this.text((fx ? 'RUNWAY ' : 'Ⓗ ') + near.pad.name + (fx ? '  ' + String(near.pad.numbers[0]).padStart(2, '0') + ' / ' + String(near.pad.numbers[1]).padStart(2, '0') : ''), p.x, p.y, G, 12, 'center'); this.text((near.dist / 1000).toFixed(1) + ' km', p.x, p.y + 14, G, 10, 'center'); } } }
 
     // reticle
-    let rx = W2, ry = H2; if (!adv && (fx || game.inside)) {               // where the pilot points
-      const p = this.project(game.aimDir(v).multiplyScalar(3000).add(cam.position).clone(), cam); rx = p.behind ? -99 : p.x; ry = p.y;
+    let rx = W2, ry = H2; if (!adv) {               // where the pilot points
+      const p = this.project(game.aimDir(v).multiplyScalar(3000).add(game.inside || fx ? cam.position : game.eye).clone(), cam); rx = p.behind ? -99 : p.x; ry = p.y;
       if (fx) { g.strokeStyle = 'rgba(238,244,241,.75)'; g.lineWidth = 1.6; g.beginPath(); g.arc(rx, ry, 9, 0, 7); g.stroke(); }
     }
     if (adv || fx) { const p = this.project(v.copy(H.pos).addScaledVector(H.fwd, 900).clone(), cam); if (p.behind) rx = -99; else { rx = p.x; ry = p.y; } }
@@ -63,8 +63,8 @@ export class Hud {
     if (fx) { row(3, 'THROTTLE', Math.round(H.coll * 100) + ' %' + (H.brake > .5 && H.onGround ? '  BRAKE' : ''), H.coll > 1 ? A : W); row(6, 'GEAR / FLAPS', (H.gearPos > .99 ? 'DOWN' : H.gearPos < .01 ? 'UP' : 'MOVING') + ' / ' + (H.flapPos < .02 ? 'UP' : Math.round(H.flapPos * 100) + ' %'), H.gearPos > .01 && H.gearPos < .99 ? A : W); } else row(3, 'ROTOR', Math.round(H.rpm * 100) + ' %', H.rpm < .9 ? A : W); row(4, 'ALTITUDE', Math.round(H.pos.y * FT) + ' ft'); row(5, 'HOME ' + near.pad.name, (near.dist / 1000).toFixed(1) + ' km', G);
     // weapons and health
     const ex = w - 18 - 226 * S, ey = T || game.cockpit ? 40 + 26 * S : h - (fx ? 84 : 112) * S; this.panel(ex, ey, 226 * S, (fx ? 66 : 94) * S); this.text('AIRFRAME', ex + 12 * S, ey + 16 * S, 'rgba(238,244,241,.66)', 11 * S); this.bar(ex + 84 * S, ey + 12 * S, 130 * S, 8 * S, hp, hp > .5 ? G : hp > .25 ? A : R);
-    this.text(T ? 'GUN' : adv ? 'GUN  F / LMB' : 'GUN  LMB', ex + 12 * S, ey + 42 * S, 'rgba(238,244,241,.66)', 11 * S); this.text(String(H.ammo), ex + 214 * S, ey + 42 * S, H.ammo < 100 ? R : W, 19 * S, 'right', 700);
-    if (!fx) this.text(T ? 'MISSILE' : 'MISSILE  RMB', ex + 12 * S, ey + 70 * S, 'rgba(238,244,241,.66)', 11 * S); for (let i = 0; i < H.t.msl; i++) { g.fillStyle = i < H.msl ? W : 'rgba(255,255,255,.18)'; g.fillRect(ex + (210 - i * 11) * S, ey + 62 * S, 6 * S, 16 * S); }
+    this.text(T ? 'GUN' : 'GUN  SPACE', ex + 12 * S, ey + 42 * S, 'rgba(238,244,241,.66)', 11 * S); this.text(String(H.ammo), ex + 214 * S, ey + 42 * S, H.ammo < 100 ? R : W, 19 * S, 'right', 700);
+    if (!fx) this.text(T ? 'MISSILE' : 'MISSILE  SHIFT', ex + 12 * S, ey + 70 * S, 'rgba(238,244,241,.66)', 11 * S); for (let i = 0; i < H.t.msl; i++) { g.fillStyle = i < H.msl ? W : 'rgba(255,255,255,.18)'; g.fillRect(ex + (210 - i * 11) * S, ey + 62 * S, 6 * S, 16 * S); }
     // score
     this.text(String(game.score).padStart(6, '0'), w - 20, 28, W, 25 * S, 'right', 700); this.text(`THREAT ${game.level}    KILLS ${game.kills}    LIVES ${game.lives}`, w - 20, 52, 'rgba(238,244,241,.8)', 12 * S, 'right');
     this.map(game, 18, 18, (T ? 60 : 84) * S);

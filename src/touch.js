@@ -13,6 +13,23 @@ export function tiltFrom(beta, gamma, screenAngle) {
   return { fwd: Math.atan2(uz, sy), right: Math.atan2(-sx, Math.hypot(sy, uz)) };
 }
 
+// iPhones ignore "user-scalable=no", so two fingers on the controls could zoom the page and leave it stuck.
+// Refuse every page gesture, and if the page is zoomed all the same (say, by a system gesture), put it back.
+export const zoomed = () => isTouch && (window.visualViewport?.scale ?? 1) > 1.01;
+export function noZoom(restored) {
+  const stop = e => { if (e.cancelable) e.preventDefault(); }, opt = { passive: false, capture: true };
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(t, stop, opt);
+  // Menus still scroll with one finger. The controls listen to pointer events, which this does not affect.
+  for (const t of ['touchstart', 'touchmove']) document.addEventListener(t, e => { if (e.touches.length > 1 || e.target.closest?.('#touch, canvas')) stop(e); }, opt);
+  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]'), base = meta.content; let was = false, timer = 0;
+  const check = () => {
+    if (!zoomed()) { clearTimeout(timer); timer = 0; if (was) { was = false; meta.content = base; restored(); } return; }
+    was = true; if (timer) return;
+    meta.content = base + ', minimum-scale=1'; timer = setTimeout(() => { meta.content = base; timer = 0; check(); }, 300);      // a changed viewport tag makes the browser apply scale 1 again
+  };
+  vv?.addEventListener('resize', check); check();
+}
+
 export class Touch {
   constructor(root, onButton) {
     this.root = root; this.fire = false; this.msl = false; this.alt = { x: 0, y: 0 }; this.look = { x: 0, y: 0 };
@@ -23,11 +40,11 @@ export class Touch {
       b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } b.classList.add('on'); if (k === 'fire') this.fire = true; else if (k === 'msl') this.msl = true; else onButton(k); });
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { b.classList.remove('on'); if (k === 'fire') this.fire = false; });
     });
-    // drag on empty screen: aim or look around
+    // drag on empty screen: look around
     const pad = root.querySelector('#lookpad'); let id = null, x = 0, y = 0;
-    pad.addEventListener('pointerdown', e => { id = e.pointerId; x = e.clientX; y = e.clientY; });
+    pad.addEventListener('pointerdown', e => { id = e.pointerId; x = e.clientX; y = e.clientY; this.looking = true; });
     pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; this.look.x += e.clientX - x; this.look.y += e.clientY - y; x = e.clientX; y = e.clientY; });
-    for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, e => { if (e.pointerId === id) id = null; });
+    for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, e => { if (e.pointerId === id) { id = null; this.looking = false; } });
     addEventListener('deviceorientation', e => {
       if (e.beta == null || e.gamma == null) return;
       this.sensorSeen = true; this.raw = tiltFrom(e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0);
