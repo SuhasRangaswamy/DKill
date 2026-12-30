@@ -333,6 +333,7 @@ and dashed amber are tunnels.
 | A laptop uses the slower graphics chip | Windows Settings → System → Display → Graphics: set your browser to High performance, then restart it |
 | Stuck on the loading screen | Check the internet connection (three.js comes from a CDN) and the browser console |
 | "lacks floating-point textures" | Update the graphics driver, or use another browser |
+| The game reloads by itself and says it ran out of graphics memory | The phone dropped the picture. Press **Resume**: the flight goes on where it was. If it happens often, choose a lower setting under **Graphics** and close other tabs |
 | Port already in use | Start with another port: `python serve.py 9000` |
 
 ## Code guide
@@ -348,6 +349,7 @@ and dashed amber are tunnels.
 | `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sliders and tilt sensor |
 | `src/missions.js` | The campaign: the list of missions, their tasks, and where they take place |
 | `src/cargo.js` | Free flight: outposts, cargo, the sling and the parcels |
+| `src/recover.js` | Brings the flight back when a device drops the graphics, and saves graphics memory on phones |
 | `src/targets.js` | Free flight: target areas with buildings and tanks for the A-10 |
 | `src/drones.js`, `src/tanks.js` | Models and behaviour of the drones and tanks |
 | `src/base.js` | Helipads and runways |

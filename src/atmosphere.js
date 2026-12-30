@@ -193,9 +193,9 @@ export class Atmosphere {
     this.prevVP = new THREE.Matrix4(); this.frame = 0; this.samples = 4;
   }
 
+  free() { for (const k of ['main', 'comp', 'over', 'cur', 'hA', 'hB']) if (this[k]) { this[k].depthTexture?.dispose(); this[k].dispose(); } this.mips?.forEach(m => m.dispose()); }
   setSize(w, h, samples) {
-    for (const k of ['main', 'comp', 'over', 'cur', 'hA', 'hB']) if (this[k]) { this[k].depthTexture?.dispose(); this[k].dispose(); }
-    this.mips?.forEach(m => m.dispose());
+    this.free();
     const H = THREE.HalfFloatType, w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2), o = { type: H, depthBuffer: false };
     this.main = new THREE.WebGLRenderTarget(w, h, { type: H, samples, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
     this.comp = new THREE.WebGLRenderTarget(w, h, o);
@@ -238,7 +238,7 @@ export class Atmosphere {
     draw(r, this.compPass, this.comp);
     const ac = r.autoClear; r.autoClear = false;
     particles.setDepth(c, this.w, this.h); r.setRenderTarget(this.comp); r.render(particles.scene, camera); r.autoClear = ac;
-    if (overlay) this.drawOverlay(overlay);
+    if (overlay) { this.drawOverlay(overlay); this.overUsed = true; } else if (this.overUsed) { this.over.dispose(); this.overUsed = false; }
     let src = this.comp;
     this.mips.forEach((m, i) => { const d = this.down.uniforms; d.t.value = src.texture; d.first.value = i ? 0 : 1; d.px.value.set(1 / src.width, 1 / src.height); draw(r, this.down, m); src = m; });
     for (let i = this.mips.length - 1; i > 0; i--) { const d = this.up.uniforms, m = this.mips[i]; d.t.value = m.texture; d.px.value.set(1 / m.width, 1 / m.height); draw(r, this.up, this.mips[i - 1]); }

@@ -19,6 +19,7 @@ import { Cockpit, EYE, TILT } from './cockpit.js';
 import { MISSIONS, Campaign } from './missions.js';
 import { Tank } from './tanks.js';
 import { Range } from './targets.js';
+import { lost, resume, unload, shrink } from './recover.js';
 import { Outposts, Cargo, CARGO, canCarry } from './cargo.js';
 import { Touch, isTouch, zoomed, noZoom } from './touch.js';
 
@@ -36,6 +37,7 @@ class Game {
   async init() {
     this.marks = {}; const status = (t, p) => { this.marks[t] = Math.round(performance.now()); $('status').textContent = t; $('fill').style.width = p * 100 + '%'; }, breathe = () => new Promise(r => setTimeout(r, 30));
     const r = this.r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+    this.canvas.addEventListener('webglcontextlost', () => lost(this, performance.now() - this.changed < 30000 ? this.before : null));
     const gl = r.getContext(); gl.getExtension('OES_texture_float_linear'); if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This graphics driver lacks floating-point textures, which the game needs.');
     // No choice made yet: a separate graphics card can fill the whole screen, so start there.
     const info = gl.getExtension('WEBGL_debug_renderer_info'), card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; if (!isTouch && !load('quality', '') && /GeForce|RTX|GTX|Radeon.*RX|Apple M/i.test(card)) this.quality = 'high';
@@ -43,6 +45,7 @@ class Game {
     const world = new Promise((ok, no) => { const w = new Worker(new URL('./worldgen.worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { if (e.data.progress) status(e.data.progress, e.data.p); else { ok(e.data); w.terminate(); } }; w.onerror = e => no(new Error('World generation failed: ' + e.message)); w.postMessage(0); });
     const L = this.loader = new GLTFLoader(), kinds = Object.keys(TYPES), models = Promise.all(kinds.map(k => L.loadAsync('assets/models/' + TYPES[k].file)));
     const [data, loaded] = await Promise.all([world, models]); this.gltf = Object.fromEntries(kinds.map((k, i) => [k, loaded[i]]));
+    if (isTouch) await Promise.all(loaded.map(m => shrink(m)));
     status('Weathering rock and snow', .86); await breathe();
     U.uNoise3D.value = makeCloudNoise(r); r.getContext().finish(); this.marks.noise = Math.round(performance.now()); const Q = QUAL[this.quality], ground = makeGroundMaterials(r, Q.tex); r.getContext().finish(); this.marks.ground = Math.round(performance.now());
     const s = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 1, 45000);
@@ -53,8 +56,9 @@ class Game {
     this.scene.environmentIntensity = 1; droneLibrary(); this.input = new Input(this.canvas); this.hud = new Hud($('hud')); this.snd = new Sound(); this.input.onUnlock = () => { if (this.state === 'play') this.pause(); };
     this.input.capture = load('mouse', 'free') === 'capture'; $('pausebtn').onclick = e => { e.currentTarget.blur(); this.pause(); };
     this.cabin = new Cockpit(); if (isTouch) this.setupTouch();
-    this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); addEventListener('resize', () => this.resize()); this.fillMenus(); this.wireMenu();
-    console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); $('load').hidden = true; this.show('menu'); this.last = performance.now(); r.setAnimationLoop(() => this.frame());
+    this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); let rt = 0; addEventListener('resize', () => { if (!isTouch) { this.resize(); return; } clearTimeout(rt); rt = setTimeout(() => this.resize(), 200); });          // a phone's browser bars slide in and out in many small steps
+     this.fillMenus(); this.wireMenu();
+    console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); if (this.lost) return; $('load').hidden = true; if (!resume(this)) this.show('menu'); this.last = performance.now(); r.setAnimationLoop(() => this.frame());
   }
   makeMap() {                                 // shaded relief for the minimap
     const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), T = this.terrain;
@@ -63,14 +67,19 @@ class Game {
   }
   // Interiors are fetched when an aircraft is first chosen, so the start-up is not held up by all three.
   loadCabin(type) {
-    this.cabins ||= {}; if (!this.cabins[type]) this.cabins[type] = this.loader.loadAsync(`assets/models/${type}_cockpit.glb`).then(g => { this.cabin.models[type] = this.cabin.build(type, g, TYPES[type].fixed ? this.gltf[type] : null); }).catch(e => { delete this.cabins[type]; console.error(e); });
+    this.cabins ||= {}; if (!this.cabins[type]) this.cabins[type] = this.loader.loadAsync(`assets/models/${type}_cockpit.glb`).then(g => { this.cabin.models[type] = this.cabin.build(type, g, TYPES[type].fixed ? this.gltf[type] : null); this.once = 8; }).catch(e => { delete this.cabins[type]; console.error(e); });
     return this.cabins[type];
   }
-  setHeli(type) { const old = this.heli; this.cargo.clear(); this.type = type; this.loadCabin(type); if (old) this.scene.remove(old.group); this.heli = TYPES[type].fixed ? new Plane(type, this.gltf[type], TYPES[type]) : new Heli(type, this.gltf[type]); this.input.clear(); this.scene.add(this.heli.group); this.respawn(true); }
+  setHeli(type) { const old = this.heli; this.cargo.clear(); this.type = type; this.loadCabin(type); if (old) { this.scene.remove(old.group); if (isTouch && old.type !== type) { unload(this.gltf[old.type].scene); unload(this.cabin.models[old.type]); } } this.heli = TYPES[type].fixed ? new Plane(type, this.gltf[type], TYPES[type]) : new Heli(type, this.gltf[type]); this.input.clear(); this.scene.add(this.heli.group); this.respawn(true); }
   setTime(i) { this.timeI = (i + TIMES.length) % TIMES.length; const t = TIMES[this.timeI], el = t.el * Math.PI / 180, az = t.az * Math.PI / 180; U.uSunDir.value.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)); U.uCover.value = t.cover; U.uCamPos.value.set(0, 300, 0); this.terrain.bakeSun(); this.atmo.relight(this.scene, this.sun); this.fx.u.uSunCol.value.copy(this.atmo.sunColor); this.atmo.finalPass.uniforms.uExp.value = [1.7, 1.2, 2.3, 1.9][this.timeI]; save('time', this.timeI); }
-  applyQuality() { this.res = 1; this.asWait = 0; this.asBackoff = 10; this.asRaised = this.asOff = false; this.asFrom = null; this.autoReset(); const q = QUAL[this.quality]; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.resize(); }
+  applyQuality() { this.res = 1; this.asWait = 0; this.asBackoff = 10; this.asRaised = this.asOff = false; this.asFrom = null; this.autoReset(); const q = this.qual; this.forest.range = q.trees; this.atmo.cloudPass.uniforms.uSteps.value = q.steps; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; this.sized = '';
+    if (!isTouch || !this.last) { this.resize(); return; } this.atmo.free(); this.r.getContext().flush(); this.hold = true; clearTimeout(this.holdT); this.holdT = setTimeout(() => { this.hold = false; this.resize(); }, 250); }      // phones: let go of the old picture buffers before asking for new ones
+  // Phones have less graphics memory: fewer samples per pixel and a smaller shadow map go unnoticed on a small, dense screen.
+  get qual() { const q = QUAL[this.quality]; return isTouch ? { ...q, msaa: Math.min(q.msaa, 2), shadow: Math.min(q.shadow, 2048) } : q; }
+  saveQuality(q) { this.quality = q; save('quality', q); }
+  note(t) { for (const id of ['pausenote', 'menunote']) { $(id).textContent = t; $(id).hidden = !t; } }
   // Phones have small, dense screens, so they may use more of their pixels.
-  resize() { if (zoomed()) return; const q = QUAL[this.quality], dpr = devicePixelRatio || 1, d = q.px * Math.min(dpr, isTouch || q.px >= 1 ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)); this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); $('pixels').textContent = `Drawing ${w} × ${h} for a ${Math.round(innerWidth * dpr)} × ${Math.round(innerHeight * dpr)} window.`; }
+  resize() { if (zoomed() || this.hold || this.lost) return; const q = this.qual, dpr = devicePixelRatio || 1, d = q.px * Math.min(dpr, isTouch || q.px >= 1 ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)), key = [w, h, q.msaa, innerWidth, innerHeight].join(); if (key === this.sized) return; this.sized = key; this.once = 8; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); $('pixels').textContent = `Drawing ${w} × ${h} for a ${Math.round(innerWidth * dpr)} × ${Math.round(innerHeight * dpr)} window.`; }
 
   // Solid ground below a point. In a tunnel or under a bridge the answer depends on the height, by default the aircraft's.
   ground = (x, z, y = this.heli.pos.y) => { const q = this.roads.bore(x, z, y, 40); return q ? q.y + .06 : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.outposts.deck(x, z), this.roads.deck(x, z, y)); };
@@ -94,14 +103,14 @@ class Game {
     for (const l of [this.drones, this.missiles, this.hulks]) for (const d of l) this.scene.remove(d.mesh); for (const o of this.cargo.gone || []) this.scene.remove(o); this.cargo.gone = []; this.cargo.clear(); this.campaign = this.school = null;
     this.drones = []; this.sites = []; this.missiles = []; this.bullets = []; this.bolts = []; this.wrecks = []; this.hulks = []; this.lock = null; this.lockT = 0;
   }
-  start() {
+  start(resumed) {
     this.wipe(); this.hud.msgs = []; this.score = this.kills = 0; this.level = this.endless ? 1 : this.mission + 1; this.lives = 3; this.respawn(true); save('game', this.game); const fx = this.heli.fixed, tc = this.input.touch, beg = this.mode === 'beginner', free = this.free, school = this.game === 'school';
     if (school) this.cargo.load('none'); else if (this.armed && free) { this.cargo.load('none'); this.range = new Range(this); } else if (free) this.cargo.load(this.pick.cargo, this.outposts.list[this.pick.dest], true); else if (this.endless) for (let i = 0; i < 3; i++) this.newSite(i === 0); else this.campaign = new Campaign(this, this.mission);
-    this.school = school ? new School(this.heli, beg) : null; this.play(); if (school) return;                         // the lesson says what to do
+    this.school = school ? new School(this.heli, beg) : null; if (resumed) return; this.play(); if (school) return;                         // the lesson says what to do
     if (!free) this.hud.say(MISSIONS[this.mission].name.toUpperCase(), '#eef4f1', 5);
     this.hud.say(fx && beg ? (tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Turn with A and D, climb and dive with R and F.') : beg ? (tc ? 'Slide the throttle up to lift off.' : 'Hold R to lift off.' + (free ? '' : ' SPACE fires the gun, SHIFT a missile.')) : tc ? 'Tap START ENGINE, then add throttle.' : 'Cold start: press I for the engine, then raise the ' + (fx ? 'throttle' : 'collective') + ' with W.', '#ffc24b', 7);
   }
-  play() { this.state = 'play'; this.autoReset(); this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('over').hidden = true; this.show(null); this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
+  play() { this.note(''); this.state = 'play'; this.autoReset(); this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('over').hidden = true; this.show(null); this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
   pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); this.touchUi(); this.show('pause'); }
   // Menu pages. Controls and Graphics are shared: "Back" returns to the menu they were opened from.
   show(page, from) {
@@ -140,7 +149,7 @@ class Game {
     const now = { controls: name('mode'), graphics: `${name('quality')}, ${name('time').toLowerCase()}`, heli: name('heli'), cargo: this.cargo?.k ? this.cargo.k.name : '' }; document.querySelectorAll('[data-now]').forEach(e => { e.textContent = now[e.dataset.now]; });
   }
   wireMenu() {
-    document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); if (k === 'mode') this.setMode(v); if (k === 'heli') { save('heli', v); this.setHeli(v); } if (k === 'cargo') { this.pick.cargo = v; save('cargo', v); } if (k === 'dest') this.pick.dest = +v; if (k === 'quality') { this.quality = v; save('quality', v); this.applyQuality(); } if (k === 'adapt') { this.adapt = v === 'on'; save('adapt', v); this.applyQuality(); } if (k === 'time') this.setTime(+v); if (k === 'mouse') { this.input.capture = v === 'capture'; save('mouse', v); } if (k === 'tilt') { this.input.touch.useTilt = v === 'on'; save('tilt', v); if (v === 'on') this.input.touch.enable(); } this.syncMenu(); }));
+    document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); if (k === 'mode') this.setMode(v); if (k === 'heli') { save('heli', v); this.setHeli(v); } if (k === 'cargo') { this.pick.cargo = v; save('cargo', v); } if (k === 'dest') this.pick.dest = +v; if (k === 'quality' && v !== this.quality) { this.before = this.quality; this.changed = performance.now(); this.saveQuality(v); this.applyQuality(); } if (k === 'adapt') { this.adapt = v === 'on'; save('adapt', v); this.applyQuality(); } if (k === 'time') { this.setTime(+v); this.once = 8; } if (k === 'mouse') { this.input.capture = v === 'capture'; save('mouse', v); } if (k === 'tilt') { this.input.touch.useTilt = v === 'on'; save('tilt', v); if (v === 'on') this.input.touch.enable(); } this.syncMenu(); }));
     document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => { if (b.dataset.start) this.game = b.dataset.start; this.show(b.dataset.page, [...this.trail, b.closest('.side').id]); }));
     document.querySelectorAll('[data-mission]').forEach(b => b.addEventListener('click', () => { this.mission = +b.dataset.mission; this.show('hangar', [...this.trail, 'missions']); }));
     document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => this.back())); addEventListener('keydown', e => { if (e.code === 'Escape' && this.state !== 'play') this.back(); });
@@ -387,7 +396,7 @@ class Game {
     const s = h.shake * .02; if (s > 1e-4) { c.rotateX(rr(s)); c.rotateY(rr(s)); } const f = inside ? (c.aspect < 1.2 ? 82 : 72) : 62 + clamp(h.speed - 40, 0, 40) * .2; if (Math.abs(c.fov - f) > .05) { c.fov = damp(c.fov, f, inside ? 12 : 2, dt); c.updateProjectionMatrix(); }
   }
   frame() {
-    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000), ms = now - this.last; this.last = now; if (this.state === 'pause' && !this.once) return; this.once = false; if (this.input.touch && this.state === 'play' && innerHeight > innerWidth) return;   // held upright: wait
+    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000), ms = now - this.last; this.last = now; if (this.lost || this.hold) return; if (this.state === 'pause') { if (this.once > 0) { this.once--; this.render(); } return; }                  // paused: draw again only after a change if (this.input.touch && this.state === 'play' && innerHeight > innerWidth) return;   // held upright: wait
     this.autoScale(ms); this.tick(dt); this.render();
   }
   // Only if the player asks for it under Graphics: hold a playable frame rate on slow graphics chips by rendering fewer pixels.
