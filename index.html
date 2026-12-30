@@ -42,7 +42,7 @@
   <h1>DKILL</h1>
   <p class="lead">Fight the drones, or just fly.</p>
   <button class="mode" data-page="missions" data-start="campaign"><b>Campaign</b><span>Missions against drones and tanks</span><i id="campnow"></i></button>
-  <button class="mode" data-page="hangar" data-start="free"><b>Free flight</b><span>No enemies, no tasks</span><i id="freenow"></i></button>
+  <button class="mode" data-page="hangar" data-start="free"><b>Free flight</b><span>Explore, carry cargo, or attack targets in the A-10</span><i id="freenow"></i></button>
   <button class="mode" data-page="hangar" data-start="school"><b>Flight school</b><span>Step-by-step lessons</span><i id="schoolnow"></i></button>
   <button class="nav" data-page="controls"><b>Controls</b><span data-now="controls"></span></button>
   <button class="nav" data-page="graphics"><b>Graphics</b><span data-now="graphics"></span></button>
@@ -64,6 +64,7 @@
     <button data-set="heli:venom"><b>UH-1Y Venom</b><span>Tough and steady. Twin miniguns, 4 missiles.</span></button>
     <button data-set="heli:as350"><b>AS350 Écureuil</b><span>Light mountain helicopter. Lifts 1,400 kg. Gun pod, 4 missiles.</span></button>
     <button data-set="heli:mustang"><b>P-51D Mustang</b><span>Fast fighter plane. Six guns. Needs a runway.</span></button>
+    <button data-set="heli:a10"><b>A-10 Thunderbolt II</b><span>Tank killer, 30 mm gun. Targets in free flight.</span></button>
   </div>
   <div data-game="school"><h2>Course</h2><div class="row"><button data-set="mode:beginner">Beginner</button><button data-set="mode:advanced">Advanced</button></div></div>
   <button id="go" class="go">Take off</button>
@@ -81,7 +82,7 @@
 <section id="pause" class="side" hidden>
   <h1>PAUSED</h1>
   <button id="resume" class="go">Resume</button>
-  <button class="nav" data-page="cargo" data-game="free"><b>Cargo</b><span data-now="cargo"></span></button>
+  <button class="nav" id="cargonav" data-page="cargo" data-game="free"><b>Cargo</b><span data-now="cargo"></span></button>
   <button class="nav" data-page="controls"><b>Controls</b><span data-now="controls"></span></button>
   <button class="nav" data-page="graphics"><b>Graphics</b><span data-now="graphics"></span></button>
   <button id="quit" class="plain">Leave to main menu</button>
@@ -107,7 +108,7 @@
   <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Throttle slider up: take off and fly fast. It stays where you leave it</p><p>Tilt the phone: turn, climb and dive</p><p>Drag on the empty screen: look around</p><p>Throttle slider down: slow; near a runway it lands itself, then brakes</p><p>Yaw slider: steer on the ground</p></div>
   <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Throttle slider: stays where you leave it; at the bottom it brakes on the ground</p><p>Yaw slider: steer on the ground</p><p>Tilt the phone: bank and pitch</p><p>Drag on the empty screen: look around</p><p>Gear and flaps move by themselves</p></div>
   <div class="keys more" data-input="desk"><p><kbd>Space</kbd> guns; in free flight, release the cargo</p><p data-input="desk" data-craft="heli"><kbd>Shift</kbd> missile</p><p><kbd>Mouse</kbd> look around</p><p><kbd>V</kbd> cockpit view</p><p><kbd>T</kbd> time of day</p><p><kbd>Esc</kbd> or <kbd>P</kbd> pause</p></div>
-  <p class="foot">Stop on a helipad (or a runway in the Mustang) to repair and rearm.</p>
+  <p class="foot">Stop on a helipad (or a runway in a plane) to repair and rearm.</p>
 </section>
 
 <section id="graphics" class="side" hidden>

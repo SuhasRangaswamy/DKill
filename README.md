@@ -1,9 +1,9 @@
 # DKill
 
-An open-world flying game that runs in the browser, with three helicopters and a P-51D Mustang.
+An open-world flying game that runs in the browser, with three helicopters, a P-51D Mustang and an A-10 Thunderbolt II.
 
 - **Campaign:** eight missions against drones and tanks.
-- **Free flight:** no enemies. Explore, or carry cargo to remote places in the mountains.
+- **Free flight:** nothing shoots at you. Explore, carry cargo to remote places in the mountains, or destroy practice targets with the A-10.
 - **Flight school:** step-by-step lessons for every aircraft, in beginner or advanced mode.
 
 - [Run the game](#run-the-game)
@@ -14,7 +14,7 @@ An open-world flying game that runs in the browser, with three helicopters and a
 - [Cockpit view](#cockpit-view)
 - [Phones and tablets](#phones-and-tablets)
 - [Flying in advanced mode](#flying-in-advanced-mode)
-- [Flying the Mustang](#flying-the-mustang)
+- [Flying the planes](#flying-the-planes)
 - [Game details](#game-details)
 - [Troubleshooting](#troubleshooting)
 - [Code guide](#code-guide)
@@ -44,7 +44,7 @@ Opening `index.html` directly does not work: browsers block JavaScript modules l
 1. New to the game? Choose **Flight school**, an aircraft and a course. Lessons appear only there.
    Otherwise choose **Campaign** and a mission, or **Free flight**. Then choose an aircraft, and in free flight a cargo, and press **Take off**.
    You start in **Beginner** mode; change it under **Controls** in the start or pause menu.
-2. Take off. In beginner mode, hold `R` in a helicopter or `W` in the Mustang.
+2. Take off. In beginner mode, hold `R` in a helicopter or `W` in a plane.
 3. Follow the text at the top of the screen. It says what to do next, and a diamond or an arrow shows where.
 
 ## Campaign
@@ -64,7 +64,7 @@ Missions 1 to 7 unlock one after another. Endless Swarms is always open. In each
 
 - **Shoot:** hold the reticle near a target to select it, and aim at the small amber circle, which shows where it will be when your
   rounds arrive. In a helicopter, keep holding until the box turns red, then fire a missile.
-- **Repair and rearm:** land at a base (green markers) and stay still: helicopters on the helipad, the Mustang on the runway.
+- **Repair and rearm:** land at a base (green markers) and stay still: helicopters on the helipad, planes on the runway.
 - **Lives:** you have three. You lose one when the airframe reaches zero, or when you hit the ground, a building, a bridge or water.
   Trees damage the aircraft, and in advanced mode flying into them at speed destroys it. You restart at the nearest base.
 
@@ -75,11 +75,17 @@ Missions 1 to 7 unlock one after another. Endless Swarms is always open. In each
 - Shoot kamikazes first. They fly straight at you and explode.
 - One missile destroys a tank. Its armour stops much of the damage from helicopter guns.
 - A tank's shell is slow: keep moving sideways and it misses. Flak tanks reach high and far, so approach low behind a ridge.
-- In the Mustang, dive at a tank from about 1 km away, fire, and pull up early.
+- In the Mustang, dive at a tank from about 1 km away, fire, and pull up early. The A-10's gun reaches about 1.6 km.
 - Tunnels and bridges are wide enough to fly through and under. See [Roads, bridges and tunnels](#roads-bridges-and-tunnels).
 - Ridges block both enemy fire and missile locks, so use them as cover.
 
 ## Free flight and cargo
+
+**Targets for the A-10.** Choose the A-10 in free flight and three target areas appear on the map: supply depots, radar sites, tank parks and fuel farms.
+Each has solid buildings (warehouses, bunkers, barracks, fuel tanks, ammunition stores, radar towers) and a few tanks. Nothing there shoots back.
+Dive from about 1.5 km, put the ring on the target, fire in short bursts and pull up. Fuel and ammunition blow up their neighbours. When an area is destroyed, a new
+one appears somewhere else. Land on a runway to repair and reload. The A-10 carries no cargo.
+
 
 There are no enemies, weapons, points or lives, and you restart as often as you like. Choose a cargo and one of six places to bring it, each with a landing
 platform and orange smoke. **Cargo** in the pause menu changes both at any time.
@@ -148,7 +154,7 @@ Nothing flies itself. Drones are worth 1.5 times the points.
 | Arrow keys | Cyclic: tap for small corrections, hold for more. Springs back when released, and the stability system then holds the attitude |
 | `A` / `D` | Left / right pedal |
 
-### Mustang
+### Mustang and A-10
 
 | Input | Beginner | Advanced |
 |---|---|---|
@@ -183,6 +189,7 @@ move with your inputs.
 | UH-1Y Venom | Right seat, side by side with the copilot | Two large displays per pilot, standby horizon and altimeter, keypad, centre and overhead consoles |
 | AS350 Écureuil | Right seat | Wide black panel under a curved hood: large map, two engine displays, round dials and two flight displays; radio console, breaker panel and green windows in the roof, view down past the pedals |
 | P-51D Mustang | Single seat under the bubble canopy | Black panel with working dials, K-14 gunsight, throttle quadrant on the left, long nose and wings outside |
+| A-10 Thunderbolt II | Single seat, high under the bubble canopy | Two large displays (map and stores), horizon and compass between them, round dials, engine display, head-up display, thick side consoles |
 
 The interiors are modelled in Blender by the scripts in `assets/src/cockpits/`. The layouts are simplified, and follow published descriptions and photos:
 [US Navy fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2160217),
@@ -247,7 +254,7 @@ The advanced course in **Flight school** teaches these steps and checks each one
 | **Retreating-blade stall:** above about 150 knots the nose rises and the helicopter rolls left | Slow down |
 | **Autorotation:** with the engine off, the descent keeps the rotor turning | Collective fully down, then raise it just before touchdown |
 
-## Flying the Mustang
+## Flying the planes
 
 In beginner mode, hold `W` until it lifts off, then turn with `A` / `D` and climb or dive with `R` / `F`. An instructor keeps it from stalling and
 steers away from terrain, but a steep dive near the ground, or a tight valley among the highest peaks, can still end in a crash. To land, fly towards a runway and hold `S`.
@@ -261,20 +268,22 @@ The advanced course in **Flight school** teaches these steps:
 5. **Approach.** Line up with a runway below 160 knots, gear down (`G`), flaps down (`R` twice), and fly through the green gates.
 6. **Land.** Cross the runway end at about 105 knots, close the throttle, raise the nose and let it settle. Then hold `B` (or `S`) to brake; it stops in about 6 seconds.
 
+The A-10 flies the same way, with three differences: its jet engines do not pull it to one side, it stands level on a nose wheel, and its ailerons split open as air brakes after landing.
+
 If it stalls, push the stick forward, add power, and level the wings once it is flying again.
 
 ## Game details
 
 ### Aircraft
 
-| | AH-1Z Viper | UH-1Y Venom | AS350 Écureuil | P-51D Mustang |
-|---|---|---|---|---|
-| Role | Fast and nimble | Tough and steady | Light and agile | Fastest, cannot hover |
-| Airframe | 100 | 160 | 85 | 110 |
-| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds | Gun pod, 500 rounds | Six .50 calibre guns, 1,880 rounds |
-| Guided missiles | 8 | 4 | 4 | None |
-| Lifts (free flight) | 1,800 kg | 3,000 kg | 1,400 kg | Three parcels |
-| Lands on | Helipad | Helipad | Helipad | Runway |
+| | AH-1Z Viper | UH-1Y Venom | AS350 Écureuil | P-51D Mustang | A-10 Thunderbolt II |
+|---|---|---|---|---|---|
+| Role | Fast and nimble | Tough and steady | Light and agile | Fastest, cannot hover | Destroys buildings and tanks, cannot hover |
+| Airframe | 100 | 160 | 85 | 110 | 240 |
+| Gun | Chin cannon, 750 rounds | Two miniguns, 1,600 rounds | Gun pod, 500 rounds | Six .50 calibre guns, 1,880 rounds | 30 mm seven-barrel gun, 1,174 rounds |
+| Guided missiles | 8 | 4 | 4 | None | None (the stores under its wings are for show) |
+| Lifts (free flight) | 1,800 kg | 3,000 kg | 1,400 kg | Three parcels | None |
+| Lands on | Helipad | Helipad | Helipad | Runway | Runway |
 
 ### Drones and tanks
 
@@ -335,10 +344,11 @@ and dashed amber are tunnels.
 | `serve.py` | Local web server |
 | `src/main.js` | Game loop, weapons, swarms, camera, flight school |
 | `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
-| `src/plane.js` | Mustang flight model, beginner instructor and automatic landing |
+| `src/plane.js` | Flight model of the Mustang and the A-10, beginner instructor and automatic landing |
 | `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sliders and tilt sensor |
 | `src/missions.js` | The campaign: the list of missions, their tasks, and where they take place |
 | `src/cargo.js` | Free flight: outposts, cargo, the sling and the parcels |
+| `src/targets.js` | Free flight: target areas with buildings and tanks for the A-10 |
 | `src/drones.js`, `src/tanks.js` | Models and behaviour of the drones and tanks |
 | `src/base.js` | Helipads and runways |
 | `src/worldgen.worker.js` | Heightmap, erosion, base sites, forest map. Raise `VERSION` after changing it, or browsers keep the old world |
@@ -353,7 +363,7 @@ and dashed amber are tunnels.
 | `assets/src/` | Blender and Python sources of the aircraft and cockpits (see below) |
 | `assets/` | Aircraft models and other assets. Sources and licences are in [assets/CREDITS.md](assets/CREDITS.md) |
 
-### Rebuilding the Mustang, the AS350 and the cockpits
+### Rebuilding the Mustang, the AS350, the A-10 and the cockpits
 
 Only needed if you change the models. You need Blender 5.3, and Python with Pillow and numpy.
 
@@ -361,10 +371,12 @@ Only needed if you change the models. You need Blender 5.3, and Python with Pill
 python assets/src/mustang/mustang_texture.py assets/src/mustang/mustang_skin.png
 blender --background --factory-startup --python assets/src/mustang/build_mustang.py -- assets/models/mustang.glb
 blender --background --factory-startup --python assets/src/as350/build_as350.py -- assets/models/as350.glb
+blender --background --factory-startup --python assets/src/a10/build_a10.py -- assets/models/a10.glb
 
 python assets/src/cockpits/labels.py assets/src/cockpits/labels.png
 blender --background assets/src/viper/viper.blend --python assets/src/cockpits/build_cockpits.py -- viper assets/models/viper_cockpit.glb
 blender --background assets/src/venom/venom.blend --python assets/src/cockpits/build_cockpits.py -- venom assets/models/venom_cockpit.glb
 blender --background assets/src/as350/as350.blend --python assets/src/cockpits/build_cockpits.py -- as350 assets/models/as350_cockpit.glb
 blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- mustang assets/models/mustang_cockpit.glb
+blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- a10 assets/models/a10_cockpit.glb
 ```

@@ -1,29 +1,34 @@
-// P-51D Mustang: model and flight dynamics. Same body axes and units as heli.js: right +X, up +Y, nose -Z, forces per unit of mass.
-// Real figures behind the numbers: 4,500 kg, 21.65 m2 of wing, about 1,500 hp, stall near 95 kt clean and 80 kt with full flaps.
+// Aeroplanes (P-51D Mustang, A-10): models and flight dynamics. Same body axes and units as heli.js: right +X, up +Y, nose -Z, forces per unit of mass.
+// Real figures behind the Mustang's numbers: 4,500 kg, 21.65 m2 of wing, about 1,500 hp, stall near 95 kt clean and 80 kt with full flaps.
 import * as THREE from 'three';
 import { U, patch, clamp, lerp, smoothstep, damp, wrapDelta } from './shared.js';
 import { RUNWAY } from './base.js';
 
-const G = 9.81, STALL = .27, WHEEL = -1.943;
-const v = () => new THREE.Vector3(), MAIN = [new THREE.Vector3(-1.78, WHEEL, -.6), new THREE.Vector3(1.78, WHEEL, -.6)], TAIL = new THREE.Vector3(0, -.96, 3.92);
-const HARD = [[-5.6, 0, .6], [5.6, 0, .6], [0, -1.12, 1.4], [0, .1, 5.9], [0, -.6, -2.6]].map(a => new THREE.Vector3(...a)), PROP = new THREE.Vector3(0, -1.7, -3);
-const INERTIA = new THREE.Vector3(3, 5, 2.2), v1 = v(), v2 = v(), v3 = v(), v4 = v(), right = v(), lift = v(), air = v(), qi = new THREE.Quaternion(), qd = new THREE.Quaternion(), ax = v();
+const G = 9.81, STALL = .27;
+const v = () => new THREE.Vector3(), V3 = a => new THREE.Vector3(...a);
+// wheel: lowest point; sit, tilt: how it stands; main, third: wheels (third is a tail wheel or a nose wheel); hard: parts that must not touch; drag, push: engine and airframe; roll: rolling speed; flap: angle
+const SPEC = {
+  mustang: { wheel: -1.943, sit: 1.85, tilt: .214, main: [[-1.78, -1.943, -.6], [1.78, -1.943, -.6]], third: [0, -.96, 3.92], hard: [[-5.6, 0, .6], [5.6, 0, .6], [0, -1.12, 1.4], [0, .1, 5.9], [0, -.6, -2.6]], prop: [0, -1.7, -3], inertia: [3, 5, 2.2], drag: .021, push: V => Math.min(4.9, 205 / Math.max(V, 1)), swing: 1, roll: 2.15, flap: .82 },
+  a10: { wheel: -2.14, sit: 2.05, tilt: 0, main: [[-2.6, -2.14, .5], [2.6, -2.14, .5]], third: [.34, -2.12, -4.9], nose: true, hard: [[-8.7, .1, -.6], [8.7, .1, -.6], [0, -.95, 0], [0, 0, 8.1], [0, -.9, -6.6]], inertia: [9, 14, 9], drag: .036, push: V => 4.9 * (1 - V / 700), swing: 0, roll: 1.75, flap: .5 },
+};
+for (const k in SPEC) { const s = SPEC[k]; for (const n of ['main', 'hard']) s[n] = s[n].map(V3); for (const n of ['third', 'prop', 'inertia']) if (s[n]) s[n] = V3(s[n]); }
+const v1 = v(), v2 = v(), v3 = v(), v4 = v(), right = v(), lift = v(), air = v(), qi = new THREE.Quaternion(), qd = new THREE.Quaternion(), ax = v();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Plane {
   constructor(type, gltf, t) {
-    this.t = t; this.type = type; this.fixed = true; this.group = new THREE.Group();
+    this.t = t; this.type = type; this.fixed = true; this.s = SPEC[type]; this.group = new THREE.Group();
     const model = gltf.scene.clone(true); model.rotation.y = Math.PI / 2;
     model.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.material = patch(o.material.clone(), 'plane'); if (o.material.transparent) { o.castShadow = false; o.material.envMapIntensity = 1.6; o.material.depthWrite = false; } });
-    const n = k => model.getObjectByName(k); this.group.add(model); this.body = model; this.prop = n('prop'); this.blades = n('blades');
-    this.gear = { L: n('gear_L'), R: n('gear_R'), T: n('gear_T'), doors: n('doors') }; this.flapNodes = [n('flap_L'), n('flap_R')].map(o => ({ o, q: o.quaternion.clone() }));
-    this.disc = propDisc(); this.disc.position.copy(this.prop.position); model.add(this.disc);
+    const n = k => model.getObjectByName(k); this.group.add(model); this.body = model; this.prop = n('prop'); this.blades = n('blades'); this.fans = [n('fan_L'), n('fan_R')].filter(Boolean); this.gun = n('gun'); this.spin = 0; this.brk = 0;
+    this.gear = { L: n('gear_L'), R: n('gear_R'), T: n('gear_T'), doors: n('doors') }; this.flapNodes = []; this.brkNodes = []; model.traverse(o => { if (o.name.startsWith('flap_')) this.flapNodes.push({ o, q: o.quaternion.clone() }); if (/^brk_..$/.test(o.name)) this.brkNodes.push({ o, q: o.quaternion.clone(), up: o.name.endsWith('U') ? -1 : 1 }); });
+    if (this.prop) { this.disc = propDisc(); this.disc.position.copy(this.prop.position); model.add(this.disc); }
     for (const k of ['pos', 'vel', 'w', 'up', 'fwd']) this[k] = v();
     this.q = new THREE.Quaternion(); this.rot = 0; this.ctl = { pitch: 0, roll: 0, yaw: 0 }; this.reset(this.pos, 0, false);
   }
   reset(p, yaw, running) {
-    this.pos.copy(p); this.pos.y += 1.85; this.vel.set(0, 0, 0); this.w.set(0, 0, 0);
-    this.q.setFromAxisAngle(ax.set(0, 1, 0), yaw).multiply(qd.setFromAxisAngle(ax.set(1, 0, 0), .214));            // sits on its tail wheel
+    this.pos.copy(p); this.pos.y += this.s.sit; this.vel.set(0, 0, 0); this.w.set(0, 0, 0);
+    this.q.setFromAxisAngle(ax.set(0, 1, 0), yaw).multiply(qd.setFromAxisAngle(ax.set(1, 0, 0), this.s.tilt));            // the Mustang sits on its tail wheel
     this.rpm = running ? .4 : 0; this.engine = running; this.coll = 0; this.hp = this.t.hp; this.ammo = this.t.gun; this.msl = 0; this.gearDown = true; this.gearPos = 1; this.flap = 0; this.flapPos = 0; this.brake = 0;
     this.onGround = true; this.vrs = 0; this.shake = 0; this.dead = false; this.impact = 0; this.agl = 0; this.load = 1; this.thrust = 0; this.speed = 0; this.air = 0; this.alpha = 0; this.stall = 0; this.assist = null; this.guard = false; this.axes();
   }
@@ -106,7 +111,7 @@ export class Plane {
   }
 
   step(dt, c, ground, cmd) {
-    this.axes(); const low = ground(this.pos.x, this.pos.z); this.agl = this.pos.y + WHEEL - low;
+    this.axes(); const low = ground(this.pos.x, this.pos.z); this.agl = this.pos.y + this.s.wheel - low;
     const V = this.air = this.vel.length(); this.speed = V; const vb = v3.copy(this.vel).applyQuaternion(qi.copy(this.q).invert());
     const alpha = V > 6 ? Math.atan2(-vb.y, Math.max(1, -vb.z)) : 0, beta = V > 6 ? clamp(vb.x / V, -.6, .6) : 0; this.alpha = alpha;
     let s; if (cmd) s = this.instructor(cmd, dt);
@@ -114,20 +119,20 @@ export class Plane {
     this.gearPos = clamp(this.gearPos + (this.gearDown ? dt : -dt) / 3.2, 0, 1); this.flapPos += clamp(this.flap - this.flapPos, -dt * .4, dt * .4);
     // engine and propeller
     const idle = .38, want = this.engine ? lerp(idle, 1, clamp(this.coll * 1.4, 0, 1)) : clamp(V / 160, 0, .5) * (V > 30 ? 1 : 0); this.rpm = damp(this.rpm, want, this.engine ? 1.1 : .5, dt);
-    const T = this.engine ? this.coll * Math.min(4.9, 205 / Math.max(V, 1)) * smoothstep(.2, .55, this.rpm) : -.25 * smoothstep(20, 80, V);
+    const T = this.engine ? this.coll * this.s.push(V) * smoothstep(.2, .55, this.rpm) : -.25 * smoothstep(20, 80, V);
     // wing
     const Q = .00295 * V * V, near = 1 + .12 * Math.exp(-Math.max(0, this.agl) / 3), max = 1.45 + .5 * this.flapPos;
     let CL = (.25 + 5 * alpha + .5 * this.flapPos) * near; const a = Math.abs(alpha); this.stall = damp(this.stall, V > 20 && !this.onGround ? smoothstep(STALL - .025, STALL + .05, a) : 0, 10, dt);
     CL = clamp(CL, -1.1, max) * (1 - .42 * smoothstep(STALL, STALL + .16, a));
-    const CD = .021 + .055 * CL * CL + .028 * this.gearPos + .055 * this.flapPos + 1.1 * smoothstep(STALL - .03, 1.2, a) + .5 * beta * beta + (cmd && this.airbrake ? .055 : 0); const L = Q * CL * (this.onGround ? 1 - .7 * this.brake : 1); this.load = L / G; this.thrust = T;
+    const CD = this.s.drag + .055 * CL * CL + .028 * this.gearPos + .055 * this.flapPos + 1.1 * smoothstep(STALL - .03, 1.2, a) + .5 * beta * beta + (cmd && this.airbrake ? .055 : 0); const L = Q * CL * (this.onGround ? 1 - .7 * this.brake : 1); this.load = L / G; this.thrust = T;
     const F = v4.set(0, -G, 0).addScaledVector(this.fwd, T);
     if (V > 1) { air.copy(this.vel).divideScalar(V); lift.crossVectors(right, air).normalize(); F.addScaledVector(lift, L).addScaledVector(air, -Q * CD).addScaledVector(right, -Q * beta * 1.15); }
     // stick -> turn rates
     const auth = smoothstep(9, 42, V), aMax = s.soft ? STALL - .045 : STALL + .035, n = s.n ?? this.up.y - s.pitch * (s.pitch < 0 ? 6.2 : 3.4);
     const aT = clamp((n * G / Math.max(Q, .5) / near - .25 - .5 * this.flapPos) / 5, -.2, aMax);
-    let rx = (L - G * this.up.y) / Math.max(V, 14) + 3.4 * (aT - alpha), ry = G * right.y / Math.max(V, 20) - 2.4 * beta - s.yaw * .34, rz = -s.roll * 2.15 * smoothstep(12, 70, V) + beta * .25;
+    let rx = (L - G * this.up.y) / Math.max(V, 14) + 3.4 * (aT - alpha), ry = G * right.y / Math.max(V, 20) - 2.4 * beta - s.yaw * .34, rz = -s.roll * this.s.roll * smoothstep(12, 70, V) + beta * .25;
     if (this.onGround) { rx = (s.n == null ? -s.pitch * .75 : clamp(n - 1, -.4, 1) * .5) * auth; ry = -s.yaw * .45 * auth - 1.4 * beta; }
-    if (!cmd && this.engine) { const swing = clamp(this.coll, 0, 1) * (1 - smoothstep(20, 75, V)); ry += .13 * swing * smoothstep(3, 14, V); if (!this.onGround) rz += .25 * swing; }     // propeller torque pulls left
+    if (!cmd && this.engine) { const swing = this.s.swing * clamp(this.coll, 0, 1) * (1 - smoothstep(20, 75, V)); ry += .13 * swing * smoothstep(3, 14, V); if (!this.onGround) rz += .25 * swing; }     // propeller torque pulls left
     if (this.stall > .05) { const k = this.stall * .9; rx += (Math.random() - .5) * k * 2 - .5 * this.stall; rz += (Math.random() - .5) * k * 5 + Math.sign(beta || .1) * this.stall * .7; this.shake = Math.max(this.shake, this.stall * .8); }
     const K = Math.min(1, 6.5 * auth * dt); this.w.x += (rx - this.w.x) * K; this.w.y += (ry - this.w.y) * K; this.w.z += (rz - this.w.z) * K;
     // undercarriage: sprung wheels that roll forwards and grip sideways
@@ -140,24 +145,27 @@ export class Plane {
       F.add(P); M.add(r.cross(P)); return N;
     };
     if (this.gearPos > .85) {
-      const b = .018 + .12 * this.brake; for (const p of MAIN) if (touch(p, 46, 6.5, b, .75)) down++;
-      const tail = touch(TAIL, 16, 3.2, .02, V < 22 ? .25 : .6); if (tail && V < 22) { const yr = -s.yaw * clamp(V / 7, 0, .75); this.w.y += (yr - this.w.y) * Math.min(1, 6 * dt); }
+      const b = .018 + .12 * this.brake; for (const p of this.s.main) if (touch(p, 46, 6.5, b, .75)) down++;
+      const tail = touch(this.s.third, 16, 3.2, .02, this.s.nose ? .08 : V < 22 ? .25 : .6); if (tail && V < 22) { const yr = -s.yaw * clamp(V / 7, 0, .75); this.w.y += (yr - this.w.y) * Math.min(1, 6 * dt); }
     }
     // Most of the braking acts at the centre of gravity and ignores wheel load, so it bites from touchdown and cannot tip the nose over.
     if (down) F.addScaledVector(roll, -clamp(this.vel.dot(roll) * 5, -6.5, 6.5) * this.brake * Math.min(1, down / 2));
-    for (const p of HARD) touch(p, 60, 8, .5, .5, true);
-    this.strike = false; { const p = PROP.clone().applyQuaternion(this.q).add(this.pos); if (this.rpm > .2 && this.up.y > 0 && p.y < ground(p.x, p.z)) this.strike = true; }
-    M.applyQuaternion(qi.copy(this.q).invert()); this.w.x += M.x / INERTIA.x * dt; this.w.y += M.y / INERTIA.y * dt; this.w.z += M.z / INERTIA.z * dt; this.onGround = down > 0;
+    for (const p of this.s.hard) touch(p, 60, 8, .5, .5, true);
+    this.strike = false; if (this.s.prop) { const p = this.s.prop.clone().applyQuaternion(this.q).add(this.pos); if (this.rpm > .2 && this.up.y > 0 && p.y < ground(p.x, p.z)) this.strike = true; }
+    M.applyQuaternion(qi.copy(this.q).invert()); const I3 = this.s.inertia; this.w.x += M.x / I3.x * dt; this.w.y += M.y / I3.y * dt; this.w.z += M.z / I3.z * dt; this.onGround = down > 0;
     if (down) { this.w.z *= Math.exp(-2.5 * dt); if (V < 25) this.w.x *= Math.exp(-1.5 * dt); }
     this.vel.addScaledVector(F, dt); if (this.onGround && this.brake > .5 && V < .4) { this.vel.x *= .9; this.vel.z *= .9; }
     this.pos.addScaledVector(this.vel, dt); const wl = this.w.length(); if (wl > 1e-6) this.q.multiply(qd.setFromAxisAngle(ax.copy(this.w).divideScalar(wl), wl * dt)).normalize();
   }
   animate(dt) {
-    this.group.position.copy(this.pos); this.group.quaternion.copy(this.q); this.rot += this.rpm * dt * 60; this.prop.rotation.x = this.blades.rotation.x = this.rot;
-    const k = smoothstep(.12, .34, this.rpm); this.disc.material.uniforms.k.value = k; this.disc.material.uniforms.ph.value = this.rot * .23; this.blades.visible = k < .8;
-    const g = this.gear, f = 1 - this.gearPos, e = f * f * (3 - 2 * f), out = this.gearPos > .01; g.L.visible = g.R.visible = g.T.visible = g.doors.visible = out;
-    g.L.rotation.x = -e * 1.5; g.R.rotation.x = e * 1.5; g.T.rotation.z = e * 1.35;
-    for (const { o, q } of this.flapNodes) o.quaternion.copy(q).multiply(qd.setFromAxisAngle(ax.set(0, 0, 1), this.flapPos * .82));
+    this.group.position.copy(this.pos); this.group.quaternion.copy(this.q); this.rot += this.rpm * dt * 60;
+    if (this.prop) { this.prop.rotation.x = this.blades.rotation.x = this.rot; const k = smoothstep(.12, .34, this.rpm); this.disc.material.uniforms.k.value = k; this.disc.material.uniforms.ph.value = this.rot * .23; this.blades.visible = k < .8; }
+    for (const f of this.fans) f.rotation.x = this.rot * .7; if (this.gun) { this.spin = Math.max(0, this.spin - dt * 1.6); this.gun.rotation.x += this.spin * dt * 40; }
+    const g = this.gear, f = 1 - this.gearPos, e = f * f * (3 - 2 * f), out = this.gearPos > .01; g.T.visible = out;
+    if (this.s.nose) { g.L.rotation.z = g.R.rotation.z = e * 1.5; g.T.rotation.z = e * 1.5; }                       // all three fold forwards; the main wheels stay half in view
+    else { g.L.visible = g.R.visible = g.doors.visible = out; g.L.rotation.x = -e * 1.5; g.R.rotation.x = e * 1.5; g.T.rotation.z = e * 1.35; }
+    for (const { o, q } of this.flapNodes) o.quaternion.copy(q).multiply(qd.setFromAxisAngle(ax.set(0, 0, 1), this.flapPos * this.s.flap));
+    if (this.brkNodes.length) { this.brk = damp(this.brk, this.airbrake || this.onGround && this.brake > .5 && this.speed > 4 ? 1 : 0, 4, dt); for (const { o, q, up } of this.brkNodes) o.quaternion.copy(q).multiply(qd.setFromAxisAngle(ax.set(0, 0, 1), up * this.brk * .8)); }
   }
 }
 export function propDisc() {

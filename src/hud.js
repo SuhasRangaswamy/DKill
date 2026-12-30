@@ -20,7 +20,7 @@ export class Hud {
 
   draw(game) {
     const g = this.g, H = game.heli, fx = H.fixed, W2 = this.w / 2, H2 = this.h / 2, w = this.w, h = this.h, adv = game.mode === 'advanced', cam = game.camera, T = game.input.touch, S = T ? clamp(Math.min(w / 1100, h / 560), .62, 1.1) : clamp(Math.min(w / 1280, h / 720), .72, 1.25);
-    g.setTransform(this.s, 0, 0, this.s, 0, 0); g.clearRect(0, 0, w, h); if (!game.playing) return; const free = game.free, goal = game.goal(); this.goal = goal;
+    g.setTransform(this.s, 0, 0, this.s, 0, 0); g.clearRect(0, 0, w, h); if (!game.playing) return; const free = !game.armed, goal = game.goal(); this.goal = goal;
     const near = game.bases.nearest(H.pos), roomy = !T || h >= 600;
     if (roomy) {                                                        // compass; a small phone has the minimap and the arrows instead
     const hd = ((-H.yaw * 180 / Math.PI) % 360 + 360) % 360, cw = T ? Math.min(230 * S, w * .2) : 230 * S; this.panel(W2 - cw, 12, cw * 2, 34);
@@ -35,7 +35,7 @@ export class Hud {
       const D = d.pos.distanceTo(H.pos); if (D > (d.ground ? 2200 : 3500)) continue; const p = this.project(d.pos, cam), lock = game.lock === d, col = lock ? (game.lockT >= 1 ? R : A) : 'rgba(255,120,95,.85)';
       if (!p.behind && p.x > 0 && p.x < w && p.y > 0 && p.y < h) {
         seen++; const s = clamp(d.k.r * h / D * 1.1, 9, 120); g.strokeStyle = col; g.lineWidth = lock ? 2.4 : 1.4; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(p.x + a * s, p.y + b * s * .55); g.lineTo(p.x + a * s, p.y + b * s); g.lineTo(p.x + a * s * .55, p.y + b * s); } g.stroke();
-        if (!T || lock) this.text(`${d.k.name}  ${D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1) + ' km'}`, p.x, p.y - (T ? Math.max(s + 10, 34) : s + 10), col, 11, 'center'); if (d.hp < d.k.hp || d.kind === 'carrier') this.bar(p.x - 22, p.y + s + 5, 44, 3, d.hp / d.k.hp, col);
+        if (lock || !T && !d.building) this.text(`${d.k.name}  ${D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1) + ' km'}`, p.x, p.y - (T ? Math.max(s + 10, 34) : s + 10), col, 11, 'center'); if (lock && d.building || !d.building && (d.hp < d.k.hp || d.kind === 'carrier')) this.bar(p.x - 22, p.y + s + 5, 44, 3, d.hp / d.k.hp, col);
         if (lock && D < 1300) { const L = this.project(game.lead(d), cam); if (!L.behind) { g.strokeStyle = A; g.lineWidth = 2; g.beginPath(); g.arc(L.x, L.y, 7, 0, 7); g.stroke(); this.line(p.x, p.y, L.x, L.y, 'rgba(255,194,75,.35)', 1); } }
         if (lock && game.lockT >= 1) { g.strokeStyle = R; g.lineWidth = 2; g.save(); g.translate(p.x, p.y); g.rotate(performance.now() / 900); g.strokeRect(-s - 6, -s - 6, s * 2 + 12, s * 2 + 12); g.restore(); }
       } else if (d.alert && D < 1500) { let a = Math.atan2(p.y - H2, p.x - W2); if (p.behind) a += Math.PI; const x = W2 + Math.cos(a) * Math.min(w, h) * .36, y = H2 + Math.sin(a) * Math.min(w, h) * .36; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = d.kind === 'kamikaze' ? R : 'rgba(255,120,95,.8)'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.fill(); g.restore(); }
@@ -69,7 +69,7 @@ export class Hud {
     if (!free) { this.text(T ? 'GUN' : 'GUN  SPACE', ex + 12 * S, ey + 42 * S, 'rgba(238,244,241,.66)', 11 * S); this.text(String(H.ammo), ex + 214 * S, ey + 42 * S, H.ammo < 100 ? R : W, 19 * S, 'right', 700);
     if (!fx) this.text(T ? 'MISSILE' : 'MISSILE  SHIFT', ex + 12 * S, ey + 70 * S, 'rgba(238,244,241,.66)', 11 * S); for (let i = 0; i < H.t.msl; i++) { g.fillStyle = i < H.msl ? W : 'rgba(255,255,255,.18)'; g.fillRect(ex + (210 - i * 11) * S, ey + 62 * S, 6 * S, 16 * S); } }
     // score
-    if (free) { const C = game.cargo; if (C.count) this.text(`${C.count} DELIVERED   ${C.kg.toLocaleString('en-US')} kg`, w - 20, 28, W, 16 * S, 'right', 700); } else this.text(String(game.score).padStart(6, '0'), w - 20, 28, W, 25 * S, 'right', 700); if (!free) this.text((game.endless ? `THREAT ${game.level}    ` : '') + `KILLS ${game.kills}    LIVES ${game.lives}`, w - 20, 52, 'rgba(238,244,241,.8)', 12 * S, 'right');
+    if (free) { const C = game.cargo; if (C.count) this.text(`${C.count} DELIVERED   ${C.kg.toLocaleString('en-US')} kg`, w - 20, 28, W, 16 * S, 'right', 700); } else this.text(String(game.score).padStart(6, '0'), w - 20, 28, W, 25 * S, 'right', 700); if (!free) this.text((game.endless ? `THREAT ${game.level}    ` : '') + (game.free ? `DESTROYED ${game.kills}` : `KILLS ${game.kills}    LIVES ${game.lives}`), w - 20, 52, 'rgba(238,244,241,.8)', 12 * S, 'right');
     this.map(game, 18, 18, (T ? 60 : 84) * S);
     }
     // messages
@@ -103,7 +103,7 @@ export class Hud {
     this.bar(tx, y + 50 * u, 76 * u, 6 * u, hp, hp > .5 ? G : hp > .25 ? A : R);
     if (!game.free) for (let i = 0; i < 3; i++) { g.fillStyle = i < game.lives ? W : 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(tx + 4 * u + i * 13 * u, y + 66 * u, 3.6 * u, 0, 7); g.fill(); }
     const note = !H.fixed && game.mode === 'advanced' && H.rpm < .97 ? 'ROTOR ' + Math.round(H.rpm * 100) + '%' : H.fixed && !H.onGround && H.gearPos > .01 ? 'GEAR' : ''; if (note) this.text(note, tx + 44 * u, y + 66 * u, A, Math.max(10, 11 * u));
-    if (!game.free) this.text(String(game.score).padStart(6, '0'), this.w - this.edge.r, y + Math.max(38, 42 * u) + 7 + 8 * u, W, Math.max(13, 16 * u), 'right', 700);
+    if (game.armed) this.text(String(game.score).padStart(6, '0'), this.w - this.edge.r, y + Math.max(38, 42 * u) + 7 + 8 * u, W, Math.max(13, 16 * u), 'right', 700);
   }
   // Which way to the swarm, and to a base when one is needed: a marker in view, otherwise an arrow.
   guides(game, near, cam, seen) {
@@ -116,7 +116,7 @@ export class Hud {
     };
     let s = null, D = 1e9; for (const o of game.sites) { const d = o.pos.distanceTo(H.pos); if (d < D) { D = d; s = o; } }
     if (this.goal) { const o = this.goal, d = o.pos.distanceTo(H.pos); if (d > Math.max(60, o.far || 0)) show(o.pos, o.col, '◆', d, true); } else if (s && !seen && D > 700) show(s.pos, R, '◆', D, D > 3200);
-    const hurt = H.hp < H.t.hp * .45 || !game.free && H.ammo < H.t.gun * .1, home = hurt || H.assist || game.school?.steps[game.school.i].home; if (near.dist > 60 && (home || near.dist < 1200 && !H.onGround)) {
+    const hurt = H.hp < H.t.hp * .45 || game.armed && H.ammo < H.t.gun * .1, home = hurt || H.assist || game.school?.steps[game.school.i].home; if (near.dist > 60 && (home || near.dist < 1200 && !H.onGround)) {
       const p = v.set(near.pad.x, near.pad.y + 14, near.pad.z); if (H.fixed) { p.x += near.pad.sin * RUNWAY.z; p.z += near.pad.cos * RUNWAY.z; }
       const q = p.clone(), e = this.project(q, cam); if (home || !e.behind) { if (home || e.x > 0 && e.x < w) show(q, G, (H.fixed ? 'RUNWAY ' : 'Ⓗ ') + near.pad.name, near.dist, true); }
     }
@@ -132,8 +132,14 @@ export class Hud {
   }
   // The Mustang's K-14 sight: a dot in a ring of diamonds that closes as the target gets nearer.
   k14(game, x, y, S) {
-    const g = this.g, H = game.heli, t = game.lock, D = t ? t.pos.distanceTo(H.pos) : 350, r = clamp(5200 / D, 13, 46) * S, on = game.lockT >= 1, col = game.hitFlash > 0 || on ? R : A;
+    if (game.heli.t.strike) { this.pipper(game, x, y, S); return; } const g = this.g, H = game.heli, t = game.lock, D = t ? t.pos.distanceTo(H.pos) : 350, r = clamp(5200 / D, 13, 46) * S, on = game.lockT >= 1, col = game.hitFlash > 0 || on ? R : A;
     for (const [c, w] of [['rgba(4,10,12,.5)', 3], [col, 0]]) { g.fillStyle = c; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, q = 4.2 * S + w * .4, px = x + Math.sin(a) * r, py = y - Math.cos(a) * r; g.beginPath(); g.moveTo(px, py - q); g.lineTo(px + q * .7, py); g.lineTo(px, py + q); g.lineTo(px - q * .7, py); g.fill(); } g.beginPath(); g.arc(x, y, 2.2 + w * .5, 0, 7); g.fill(); }
+  }
+  // The A-10's gun cross: a ring that unwinds with the range to the target, and a dot where the shells go.
+  pipper(game, x, y, S) {
+    const g = this.g, H = game.heli, t = game.lock, D = t ? t.pos.distanceTo(H.pos) : 4000, on = game.lockT >= 1, col = game.hitFlash > 0 || on ? R : G, r = 24 * S;
+    for (const [c, w] of [['rgba(4,10,12,.5)', 4], [col, 1.8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.lineWidth = w * 2.2; g.beginPath(); g.arc(x, y, r - 4 * S, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(D / 3600, 0, 1)); g.stroke(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = Math.sin(a), k = -Math.cos(a); this.line(x + s * r, y + k * r, x + s * (r + 8 * S), y + k * (r + 8 * S), c, w); } g.fillStyle = c; g.beginPath(); g.arc(x, y, 1.6 + w * .5, 0, 7); g.fill(); }
+    if (t && D < 3600) this.text((D / 1000).toFixed(1) + ' km', x, y + r + 16 * S, col, 11 * S, 'center');
   }
   // Gates hanging on the approach path to the runway.
   gates(game, cam) {

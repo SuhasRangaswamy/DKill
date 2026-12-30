@@ -19,18 +19,20 @@ export const MISSIONS = [
 const seeded = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const R = '#ff5a45', G = '#8dffb0', A = '#ffc24b', AREA = 650;
 
+// Somewhere the right distance from the last place, away from bases, and flat and open when tanks need it.
+export function openGround(game, from, [lo, hi], ground, rnd, away = []) {
+  const T = game.terrain, p = new THREE.Vector3(); let best = null, bs = 1e9;
+  for (let k = 0; k < 700; k++) {
+    const a = rnd() * 6.283, d = lo + rnd() * (hi - lo), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d, h = T.height(x, z); if (h > (ground ? 620 : 900) || game.bases.nearest({ x, z }).dist < 1100 || away.some(o => Math.hypot(o.x - x, o.z - z) < 1200) || ground && h < WATER + 4) continue;
+    let s = 0; if (ground) for (let i = 0; i < 9; i++) { const u = x + (i % 3 - 1) * 60, v = z + (Math.floor(i / 3) - 1) * 60; s += Math.max(0, flat(T, u, v) - .08) * 6 + T.attrAt(u, v, 2) / 255 + (T.height(u, v) < WATER + 3 ? 2 : 0); }
+    if (s < bs) { bs = s; best = p.set(x, Math.max(h, WATER), z).clone(); } if (bs < .15) break;
+  }
+  return best || p.set(from.x + lo, 200, from.z);
+}
+
 export class Campaign {
   constructor(game, i) { this.g = game; this.i = i; this.m = MISSIONS[i]; this.rnd = seeded(977 * (i + 3)); this.n = -1; this.from = game.heli.pos.clone(); this.next(); }
-  // Somewhere the right distance from the last place, away from bases, and flat and open when tanks need it.
-  spot([lo, hi], ground) {
-    const T = this.g.terrain, p = new THREE.Vector3(); let best = null, bs = 1e9;
-    for (let k = 0; k < 700; k++) {
-      const a = this.rnd() * 6.283, d = lo + this.rnd() * (hi - lo), x = this.from.x + Math.cos(a) * d, z = this.from.z + Math.sin(a) * d, h = T.height(x, z); if (h > (ground ? 620 : 900) || this.g.bases.nearest({ x, z }).dist < 1100 || ground && h < WATER + 4) continue;
-      let s = 0; if (ground) for (let i = 0; i < 9; i++) { const u = x + (i % 3 - 1) * 60, v = z + (Math.floor(i / 3) - 1) * 60; s += Math.max(0, flat(T, u, v) - .08) * 6 + T.attrAt(u, v, 2) / 255 + (T.height(u, v) < WATER + 3 ? 2 : 0); }
-      if (s < bs) { bs = s; best = p.set(x, Math.max(h, WATER), z).clone(); } if (bs < .15) break;
-    }
-    return best || p.set(this.from.x + lo, 200, this.from.z);
-  }
+  spot(range, ground) { return openGround(this.g, this.from, range, ground, this.rnd); }
   place(kind, site, i) {
     const g = this.g, T = g.terrain, c = site.pos, r = this.rnd, v = new THREE.Vector3();
     if (kind !== 'tank' && kind !== 'flak') { v.set(c.x + (r() - .5) * 200, 0, c.z + (r() - .5) * 200); v.y = T.surface(v.x, v.z) + (kind === 'carrier' ? 170 : 75 + r() * 45); return g.spawn(kind, v, site); }

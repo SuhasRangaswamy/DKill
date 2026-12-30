@@ -5,6 +5,7 @@
     blender --background assets/src/venom/venom.blend --python assets/src/cockpits/build_cockpits.py -- venom assets/models/venom_cockpit.glb [PICTURE.png]
     blender --background assets/src/as350/as350.blend --python assets/src/cockpits/build_cockpits.py -- as350 assets/models/as350_cockpit.glb [PICTURE.png]
     blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- mustang assets/models/mustang_cockpit.glb [PICTURE.png]
+    (the same with a10 and a10_cockpit.glb)
 
 The helicopters reuse the window frames and nose of the outside model, so the view out is the real one.
 Nodes the game moves or draws on: stick, collective/throttle, pedal_L, pedal_R, scr_* (live displays, UV 0..1).
@@ -656,7 +657,83 @@ def mustang():
     return [], (X(4.27), 0, .775), (1, 0, -.12)
 
 
-hull, eye, look = {'viper': viper, 'venom': venom, 'as350': as350, 'mustang': mustang}[KIND]()
+def a10():
+    # A-10C: two big displays, round instruments between them, engine gauges on the right, head-up display, thick side consoles
+    X = lambda s: 7.85 - s
+    LIN, PAN_, CON = 0x4a5156, 0x24282b, 0x1c1f21
+    P.box((2.2, .90, .03), (X(3.95), 0, -.33), 0x2b2f31); P.box((.04, .92, .84), (X(4.99), 0, .06), LIN)
+    for sg in (1, -1):
+        P.loft([[Vector((X(s), sg * (.485 - .02 * abs(z - .1)), z)) for z in (-.34, -.1, .15, .34, .42)] for s in (2.95, 3.4, 4.0, 4.5, 5.0)], LIN, close=False)
+        P.box((1.95, .07, .035), (X(4.0), sg * .475, .435), 0x383e42, (0, -.045, 0), .012)
+        for s in (3.6, 4.1, 4.6):
+            P.box((.02, .02, .74), (X(s), sg * .475, .03), 0x3b4145)
+        P.box((1.35, .20, .36), (X(4.22), sg * .375, .0), CON, bevel=.015)                             # side consoles
+        on(plane((X(3.80), sg * .375, .181), (0, -1, 0), (1, 0, 0)))
+        label('cdu' if sg < 0 else 'radio', .17, .12 if sg < 0 else .08); controls(.17, .10, 4, 2, 'tk')
+        on(plane((X(4.12), sg * .375, .181), (0, -1, 0), (1, 0, 0)))
+        P.box((.18, .24, .006), (0, 0, -.001), PAN_, bevel=.002); controls(.16, .20, 4, 4, 'ttk')
+        on(plane((X(4.42), sg * .375, .181), (0, -1, 0), (1, 0, 0)))
+        P.box((.18, .22, .006), (0, 0, -.001), PAN_, bevel=.002); controls(.16, .18, 3, 3, 'tkk'); guard(.05, .08)
+        on(None)
+    # instrument panel
+    M = plane((X(3.36), 0, .275), (0, -1, 0), (.12, 0, 1))
+    on(M)
+    out = [(-.40, .14), (-.33, .205), (.33, .205), (.40, .14), (.40, -.12), (.33, -.215), (.14, -.215), (.10, -.30), (-.10, -.30), (-.14, -.215), (-.33, -.215), (-.40, -.12)]
+    n = len(out)
+    P.raw([(x, y, z) for z in (0, -.05) for x, y in out], [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], PAN_)
+    screen('map', .150, .150, -.255, .030, .022, 5); screen('weapons', .150, .150, .150, .030, .022, 5)
+    screen('horizon', .098, .098, -.040, .085, .010, 0); screen('hsi', .098, .098, -.040, -.038, .010, 0)
+    screen('asi', .064, .064, -.130, -.125, .008, 0); screen('alt', .064, .064, .050, -.125, .008, 0); screen('vsi', .064, .064, -.040, -.150, .008, 0)
+    screen('engine', .098, .150, .315, .030, .010, 0)
+    P.box((.30, .030, .004), (.0, .172, .002), 0x15181a, bevel=.002)
+    for i in range(10):
+        P.box((.020, .013, .004), (-.125 + i * .028, .172, .006), (0x9c2a1c, 0xb98a1e, 0x3a4144, 0x2f5a3c)[i % 4], bevel=.001)
+    for i in range(6):
+        toggle(-.33 + i * .030, -.125); toggle(.18 + i * .030, -.125)
+    for i in range(3):
+        knob(-.32 + i * .05, -.175, 0, .011, .016); knob(.20 + i * .05, -.175, 0, .011, .016)
+    P.cyl((-.355, -.06, 0), (-.355, -.06, .05), .008, 0x9aa0a2, n=10); P.cyl((-.355, -.06, .05), (-.355, -.06, .072), .022, 0xd8d8d2, n=20)      # landing gear lever
+    on(plane((X(3.32), 0, -.10), (0, -1, 0), (.10, 0, 1)))
+    P.box((.20, .24, .02), (0, 0, -.012), PAN_, bevel=.004); label('pedestal', .16, .20); controls(.14, .18, 3, 4, 'tk')
+    on(None)
+    # glare shield and head-up display
+    rr_ = [[Vector((X(s), w * q, z - drop * abs(q) ** 3)) for q in [-1 + 2 * i / 14 for i in range(15)]] for s, w, z, drop in ((3.40, .425, .505, .10), (3.37, .425, .522, .10), (3.12, .41, .530, .10), (2.86, .36, .520, .08))]
+    P.loft(rr_, 0x141617, close=False)
+    P.box((.24, .17, .11), (X(3.19), 0, .56), 0x1a1d1f, bevel=.02); P.box((.02, .15, .085), (X(3.32), 0, .565), 0x24282a, bevel=.006)
+    on(plane((X(3.331), 0, .565), (0, -1, 0), (0, 0, 1))); controls(.12, .06, 5, 3, 'k'); on(None)
+    for s in (1, -1):
+        P.tube([(X(3.24), s * .092, .56), (X(3.20), s * .098, .68), (X(3.12), s * .098, .815)], .008, 0x2a2e30, 8)
+    gl = Mesh('sightglass', GLASSM)
+    for q0, q1, z0, z1 in ((3.26, 3.13, .625, .815), (3.20, 3.08, .625, .79)):
+        gl.raw([(X(q0), .092, z0), (X(q0), -.092, z0), (X(q1), -.092, z1), (X(q1), .092, z1)], [(0, 1, 2, 3)])
+    nodes.append(gl.done(normals=False))
+    P.tube([(X(3.13), .092, .815), (X(3.13), -.092, .815)], .003, 0x2a2e30, 6)
+    P.box((.05, .07, .06), (X(3.16), .0, 1.30), 0x141617, bevel=.012)                                             # compass under the bow
+    # stick, throttles, pedals
+    def stick(m):
+        m.tube([(0, 0, 0), (0, 0, .16), (-.02, 0, .24)], [.024, .021, .019], 0x2b2f31, 12); m.tube([(-.02, 0, .23), (-.035, 0, .29), (-.03, 0, .34), (-.012, 0, .385)], [.020, .025, .024, .030], 0x101213, 14)
+        m.ball((-.008, 0, .395), (.034, .034, .024), 0x101213, 14)
+        for y, z, c in ((.014, .412, 0x6d7376), (-.014, .412, 0xa3201a), (0, .418, 0x3a4042)):
+            m.cyl((-.018, y, z - .012), (-.022, y, z), .0075, c, n=10)
+        m.box((.012, .012, .035), (.018, 0, .345), 0x8c1b14, (0, .2, 0), .004)
+    moving('stick', (X(3.72), 0, -.17), stick)
+    P.box((.16, .16, .05), (X(3.72), 0, -.29), 0x15181a, bevel=.02); P.tube([(X(3.72), 0, -.28), (X(3.72), 0, -.15)], [.05, .028], 0x0f1112, 12)
+    def thr(m):
+        for y in (.026, -.026):
+            m.box((.018, .012, .13), (0, y, .06), 0x8d9296, bevel=.003); m.tube([(-.02, y, .125), (.02, y, .145), (.05, y, .135)], [.020, .022, .018], 0x101213, 12)
+        m.cyl((.01, .045, .150), (.01, .052, .150), .008, 0xa3201a, n=10)
+    moving('collective', (X(4.00), .335, .185), thr)
+    for s, nme in ((.15, 'pedal_L'), (-.15, 'pedal_R')):
+        moving(nme, (X(3.02), s, -.15), lambda m: (m.box((.02, .11, .15), (0, 0, 0), 0x5d6366, (0, .35, 0), .006), m.cyl((0, 0, .06), (.04, 0, .16), .012, 0x3b4043)))
+    # ejection seat, seen when looking round
+    P.box((.42, .42, .10), (X(4.34), 0, -.10), 0x3f4738, bevel=.03); P.box((.09, .40, .70), (X(4.62), 0, .26), 0x3f4738, (0, -.20, 0), .03); P.box((.10, .48, 1.05), (X(4.74), 0, .28), 0x2b3033, (0, -.20, 0), .02)
+    P.box((.14, .30, .22), (X(4.80), 0, .92), 0x23282a, (0, -.15, 0), .04)
+    for s in (1, -1):
+        P.tube([(X(4.56), s * .09, .56), (X(4.52), s * .10, .25), (X(4.36), s * .12, -.03)], .022, 0x5a6250, 6, flat=.2); P.tube([(X(4.10), s * .20, -.04), (X(4.06), s * .20, .03), (X(4.12), s * .20, .05)], .012, 0xc9a51c, 8)
+    return [], (X(4.26), 0, .98), (1, 0, -.22)
+
+
+hull, eye, look = {'a10': a10, 'viper': viper, 'venom': venom, 'as350': as350, 'mustang': mustang}[KIND]()
 parts = [P.done(), S.done(), L.done(normals=False)]
 keep = set(hull) | set(parts) | set(nodes)
 for o in list(bpy.data.objects):

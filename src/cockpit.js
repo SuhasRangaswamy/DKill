@@ -10,9 +10,9 @@ import { U, clamp, patch } from './shared.js';
 import { propDisc } from './plane.js';
 
 // The eye, right / up / back from the aircraft's origin, and how far below it the Blender model's zero lies.
-export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.40, -.17, -1.58), mustang: new THREE.Vector3(0, .775, .87) };
-const DROP = { viper: -2, venom: -2, as350: -2, mustang: 0 };
-export const TILT = { viper: -.15, venom: -.17, as350: -.25, mustang: -.13 };             // the head rests a little below the horizon, so the panel shows
+export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.40, -.17, -1.58), mustang: new THREE.Vector3(0, .775, .87), a10: new THREE.Vector3(0, .98, -3.59) };
+const DROP = { viper: -2, venom: -2, as350: -2, mustang: 0, a10: 0 };
+export const TILT = { viper: -.15, venom: -.17, as350: -.25, mustang: -.13, a10: -.20 };             // the head rests a little below the horizon, so the panel shows
 
 // Screens: each is a small canvas redrawn from the live flight data.
 const G = '#7dffa6', W = '#e8f2ee', A = '#ffc24b', R = '#ff5a45', C = '#63d7ff';
@@ -40,12 +40,12 @@ const PAGES = {
   },
   engine(g, w, h, s) {
     text(g, 'ENG / DRIVE', w / 2, 18, C, 16);
-    const tape = (x, v, label, col) => { g.strokeStyle = 'rgba(232,242,238,.5)'; g.strokeRect(x, 40, w * .13, h - 92); g.fillStyle = col; const q = clamp(v, 0, 1) * (h - 92); g.fillRect(x + 2, 40 + h - 92 - q, w * .13 - 4, q); text(g, Math.round(v * 100), x + w * .065, h - 36, W, 16); text(g, label, x + w * .065, h - 16, C, 12); };
-    tape(w * .08, s.rpm, 'NR', s.rpm < .9 ? A : G); tape(w * .31, s.engine ? .25 + .75 * s.coll : 0, 'TRQ', s.coll > .9 ? R : G); tape(w * .54, s.coll, 'COLL', G); tape(w * .77, s.hp, 'AIRF', s.hp > .5 ? G : s.hp > .25 ? A : R);
+    if (s.jet) text(g, 'TF34', w / 2, 36, W, 12); const tape = (x, v, label, col) => { g.strokeStyle = 'rgba(232,242,238,.5)'; g.strokeRect(x, 40, w * .13, h - 92); g.fillStyle = col; const q = clamp(v, 0, 1) * (h - 92); g.fillRect(x + 2, 40 + h - 92 - q, w * .13 - 4, q); text(g, Math.round(v * 100), x + w * .065, h - 36, W, 16); text(g, label, x + w * .065, h - 16, C, 12); };
+    tape(w * .08, s.rpm, s.jet ? 'FAN' : 'NR', s.rpm < .9 ? A : G); tape(w * .31, s.engine ? .25 + .75 * s.coll : 0, s.jet ? 'ITT' : 'TRQ', s.coll > .9 ? R : G); tape(w * .54, s.coll, s.jet ? 'THR' : 'COLL', G); tape(w * .77, s.hp, 'AIRF', s.hp > .5 ? G : s.hp > .25 ? A : R);
   },
   weapons(g, w, h, s) {
     text(g, 'STORES', w / 2, 18, C, 16); text(g, 'GUN', 14, 56, W, 16, 'left'); text(g, s.ammo, w - 14, 56, s.ammo < 100 ? R : G, 30, 'right');
-    text(g, 'MSL', 14, 100, W, 16, 'left'); for (let i = 0; i < s.mslMax; i++) { g.fillStyle = i < s.msl ? G : 'rgba(255,255,255,.14)'; g.fillRect(w - 24 - i * 18, 88, 11, 26); }
+    if (s.mslMax) text(g, 'MSL', 14, 100, W, 16, 'left'); for (let i = 0; i < s.mslMax; i++) { g.fillStyle = i < s.msl ? G : 'rgba(255,255,255,.14)'; g.fillRect(w - 24 - i * 18, 88, 11, 26); }
     text(g, s.lock >= 1 ? 'LOCKED' : s.lock > 0 ? 'ACQUIRING' : 'NO TARGET', w / 2, h * .66, s.lock >= 1 ? R : s.lock > 0 ? A : '#6d7f79', 28);
     text(g, s.target, w / 2, h * .82, W, 16);
   },
@@ -64,7 +64,12 @@ const PAGES = {
   gps(g, w, h, s) { radio(g, w, h, [['DTK', String(s.heading).padStart(3, '0') + '°', 'GS', Math.round(s.speed * 1.944) + ' kt'], [s.home, '', '', '']]); },
   com(g, w, h, s) { radio(g, w, h, [['COM', s.home.split(' ')[0], '', s.home.split(' ')[1] + ' km']]); },
   nav(g, w, h, s) { radio(g, w, h, [['NAV', String(s.heading).padStart(3, '0') + '°', '', Math.round(s.alt * 3.281) + ' ft']]); },
-  asi(g, w, h, s) { dial(g, w, h, 'KNOTS', [0, 30, 60, 90, 120, 150], 150, 300, s.speed * 1.944, 180); },
+  asi(g, w, h, s) { const L = s.fixed ? [0, 100, 200, 300, 400] : [0, 30, 60, 90, 120, 150]; dial(g, w, h, 'KNOTS', L, L[L.length - 1], 300, s.speed * 1.944, 180); },
+  hsi(g, w, h, s) {                             // compass card that turns under a fixed mark, with a needle to the nearest base
+    const cx = w / 2, cy = h / 2, r = w * .46; g.fillStyle = '#030404'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.save(); g.translate(cx, cy); g.rotate(-s.heading * DEG);
+    for (let i = 0; i < 36; i++) { g.save(); g.rotate(i * 10 * DEG); line(g, 0, -r, 0, -r * (i % 3 ? .92 : .86), W, i % 3 ? 2 : 4); if (i % 3 === 0) text(g, { 0: 'N', 9: 'E', 18: 'S', 27: 'W' }[i] || i, 0, -r * .70, i % 9 ? W : A, 26); g.restore(); }
+    g.rotate(s.bearing); line(g, 0, r * .5, 0, -r * .5, G, 5); g.fillStyle = G; g.beginPath(); g.moveTo(0, -r * .6); g.lineTo(12, -r * .4); g.lineTo(-12, -r * .4); g.fill(); g.restore(); line(g, cx, cy - r, cx, cy - r * .8, A, 6);
+  },
   alt(g, w, h, s) { const f = Math.max(0, s.alt * 3.281); dial(g, w, h, 'ALT', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 10, 360, f % 1000 / 100, 0, f % 10000 / 1000); text(g, Math.round(f), w / 2, h * .72, W, 24); },
   vsi(g, w, h, s) { dial(g, w, h, 'FT/MIN x1000', [-2, -1, 0, 1, 2], 2, 320, clamp(s.vs * .19685, -2, 2), -90, null, -2); },
   p51,
@@ -133,7 +138,7 @@ export class Cockpit {
     this.hemi = new THREE.HemisphereLight(0xbcd4ff, 0x4a4438, 1.1); this.scene.add(this.sun, this.sun.target, this.hemi); this.scene.environmentIntensity = .75;
     this.models = {}; this.t = 0;
   }
-  // gltf: the interior; plane: for the Mustang also the outside model, as its nose and wings are in view.
+  // gltf: the interior; plane: for aeroplanes also the outside model, as nose and wings are in view.
   build(type, gltf, plane) {
     const group = new THREE.Group(), model = gltf.scene; model.rotation.y = Math.PI / 2; model.position.y = DROP[type]; group.add(model);
     const screens = [], base = {}, n = {};
@@ -153,9 +158,9 @@ export class Cockpit {
     const u = group.userData = { screens, n, base };
     if (plane) {
       const out = plane.scene.clone(true); out.rotation.y = Math.PI / 2;
-      for (const k of ['tub', 'gear_L', 'gear_R', 'gear_T', 'doors', 'flap_L', 'flap_R', 'blades']) { const o = out.getObjectByName(k); o?.parent.remove(o); }
+      for (const k of ['tub', 'gear_L', 'gear_R', 'gear_T', 'doors', 'blades', 'gun']) { const o = out.getObjectByName(k); o?.parent.remove(o); }
       const drop = []; out.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; if (o.material.name === 'canopy_glass') drop.push(o); }); drop.forEach(o => o.parent.remove(o));
-      u.disc = propDisc(); u.disc.position.set(3, 0, 0); out.add(u.disc); group.add(out);
+      if (type === 'mustang') { for (const k of ['flap_L', 'flap_R']) { const o = out.getObjectByName(k); o.parent.remove(o); } u.disc = propDisc(); u.disc.position.set(3, 0, 0); out.add(u.disc); } group.add(out);
     }
     this.scene.add(group); return group;
   }
@@ -182,7 +187,7 @@ export class Cockpit {
     const s = {
       pitch: Math.asin(clamp(h.fwd.y, -1, 1)), roll: Math.atan2(-right.y, h.up.y), speed: h.speed || 0, agl: Math.max(0, h.agl), alt: h.pos.y, vs: h.vel.y, yaw: h.yaw, turn: -h.w.y, slip: -h.vel.dot(right) / Math.max(20, h.speed || 0), warm: this.warm,
       heading: Math.round((-h.yaw * 180 / Math.PI + 720) % 360), map: game.mapImg, mx: ((h.pos.x % 16384) + 16384) % 16384, mz: ((h.pos.z % 16384) + 16384) % 16384, dots,
-      home: near.pad.name + ' ' + (near.dist / 1000).toFixed(1) + ' km', rpm: h.rpm, coll: h.coll, engine: h.engine ? 1 : 0, hp: h.hp / h.t.hp, ammo: h.ammo, msl: h.msl, mslMax: h.t.msl,
+      home: near.pad.name + ' ' + (near.dist / 1000).toFixed(1) + ' km', rpm: h.rpm, coll: h.coll, engine: h.engine ? 1 : 0, hp: h.hp / h.t.hp, ammo: h.ammo, msl: h.msl, mslMax: h.t.msl, fixed: h.fixed, jet: h.t.jet, bearing: Math.atan2(near.pad.x - h.pos.x, -(near.pad.z - h.pos.z)),
       lock: game.lock ? game.lockT : 0, target: game.lock ? `${game.lock.k.name}  ${Math.round(game.lock.pos.distanceTo(h.pos))} m` : '',
     };
     for (const sc of screens) {

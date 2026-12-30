@@ -10,6 +10,8 @@ export const TYPES = {
   as350: { file: 'as350.glb', name: 'AS350 ECUREUIL', role: 'Light', metric: true, hp: 85, gun: 500, msl: 4, mass: 2100, sling: 1400, agility: 1.25, power: 2.2, drag: 1.15, muzzles: [[-1.42, -1.26, -2.45]], rate: 13, dmg: 8, rotor: { R: 5.35, y: 1.0, n: 3, spin: -1, tail: .93 },
     skids: [[-1.12, -2, -1.9], [1.12, -2, -1.9], [-1.12, -2, 1.7], [1.12, -2, 1.7]], hard: [[0, -.75, -3.3], [0, -1.1, 7.3], [0, -1.35, 0]], desc: 'Light and agile. Gun pod and 4 guided missiles in the campaign.' },
   mustang: { file: 'mustang.glb', name: 'P-51D MUSTANG', role: 'Fighter', fixed: true, hp: 110, gun: 1880, msl: 0, muzzles: [2.20, 2.42, 2.64].flatMap(x => [[-x, -.31, -.75], [x, -.31, -.75]]), rate: 72, dmg: 3.4, desc: 'Fast. Six .50 calibre guns, no missiles. Needs a runway.' },
+  // strike: has ground targets in free flight. mv: shell speed, reach: how far the sight ranges, meet: where the shells cross the line of sight, far: camera distance
+  a10: { file: 'a10.glb', name: 'A-10 THUNDERBOLT', role: 'Attack', fixed: true, jet: true, strike: true, hp: 240, gun: 1174, msl: 0, muzzles: [[0, -.575, -8.1]], rate: 65, dmg: 15, mv: 1000, reach: 1600, meet: 1100, far: 1.35, span: 7.4, tips: [[0, -.3, -7.8], [-8.6, .1, -.2], [8.6, .1, -.2], [0, 2.3, 6.6], [0, 0, 0]], desc: 'Tough tank killer. 30 mm seven-barrel gun. Needs a runway.' },
 };
 const SKIDS = [[-1.3, SKID, -2.2], [1.3, SKID, -2.2], [-1.3, SKID, 1.7], [1.3, SKID, 1.7]].map(a => new THREE.Vector3(...a));
 const HARD = [[0, -.7, -4.7], [0, .2, 8.8], [0, -1.2, 0]].map(a => new THREE.Vector3(...a));

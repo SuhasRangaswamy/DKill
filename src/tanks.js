@@ -58,7 +58,7 @@ export class Tank {
     this.yaw = Math.random() * 6.28; this.turretYaw = 0; this.pitch = 0; this.cool = 2 + Math.random() * 3; this.burst = 0; this.speed = 0; this.goal = null; this.wait = Math.random() * 4; this.recoil = 0; this.place = null;
   }
   update(dt, game) {
-    const T = game.terrain, P = game.heli, k = this.k, live = !P.dead && !P.safe; let x = this.pos.x, z = this.pos.z, y;
+    const T = game.terrain, P = game.heli, k = this.k, live = !P.dead && !P.safe && !this.tame; let x = this.pos.x, z = this.pos.z, y;
     if (this.path) {                                                      // convoy: along the road at a steady pace
       const c = this.path, L = c.pts.length - 1; c.at += k.speed * dt; const u = clamp(c.at / c.step, 0, L - .001), i = Math.floor(u), a = c.pts[i], b = c.pts[i + 1], t = u - i; this.arrived = u >= L - .01; x = a[0] + (b[0] - a[0]) * t; y = a[1] + (b[1] - a[1]) * t; z = a[2] + (b[2] - a[2]) * t;
       const w = Math.atan2(-(b[0] - a[0]), -(b[2] - a[2])); if (!this.set) { this.yaw = w; this.set = true; } this.yaw += Math.atan2(Math.sin(w - this.yaw), Math.cos(w - this.yaw)) * Math.min(1, 3 * dt); this.speed = this.arrived ? 0 : k.speed; n.set(0, 1, 0); this.climb = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2]));
