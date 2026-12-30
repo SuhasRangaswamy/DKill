@@ -77,11 +77,12 @@ body.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout
 #thr::before { top: 9px; left: 0; right: 0; text-align: center; } #thr::after { bottom: 9px; left: 0; right: 0; text-align: center; }
 #thr[data-mode="lever"]::after { content: none; }
 #thr b { left: calc(100% + 3px); top: 8px; }
-#yaw { left: calc(var(--el) + max(62px, 78px * var(--u))); width: max(144px, calc(210px * var(--u))); height: var(--k); }
+#yaw { right: calc(var(--er) + var(--fire) + 14px); width: max(144px, calc(210px * var(--u))); height: var(--k); }
 #yaw i { top: 2.5px; left: calc(2.5px + (100% - var(--k) + 3px) * var(--v)); }
 #yaw::before, #yaw::after { top: 50%; transform: translateY(-54%); font-size: 20px; opacity: .8; } #yaw::before { right: 14px; } #yaw::after { left: 14px; }
 #yaw b { left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); }
-#yaw.off { opacity: 0; }
+#stickR:not([hidden]) ~ #yaw { bottom: calc(var(--eb) + max(104px, 140px * var(--u)) + 10px); }      /* the on-screen stick has that corner: sit above it */
+#yaw.off { opacity: 0; pointer-events: none; }
 #touch button[data-btn] { border-radius: 50%; text-align: center; padding: 0; font-weight: 700; font-size: max(11px, calc(13px * var(--u))); line-height: 1.15; background: rgba(8, 16, 20, .3); }
 #touch button.on { background: rgba(255, 194, 75, .45); }
 #touch button small { display: block; font-size: max(10px, calc(12px * var(--u))); font-weight: 600; color: var(--mute); }
@@ -93,7 +94,7 @@ body.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout
 #tools button[data-btn] { position: relative; width: max(38px, calc(42px * var(--u))); height: max(38px, calc(42px * var(--u))); border-radius: 10px; display: grid; place-content: center; }
 #tools button::after { content: ''; position: absolute; inset: -4px; }                    /* a little more to hit than what shows */
 #tools svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
-#touch #engine { left: 50%; bottom: var(--eb); transform: translateX(-50%); width: auto; padding: 9px 16px; border-radius: 8px; }
+#touch #engine { left: calc(var(--el) + max(62px, 78px * var(--u))); bottom: var(--eb); width: auto; padding: 9px 16px; border-radius: 8px; }
 #touch #engine.start { color: #1b1402; background: var(--amber); border-color: var(--amber); }
 #rotate { display: none; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; place-content: center; position: fixed; inset: 0; background: var(--bg); text-align: center; padding: 24px; } }

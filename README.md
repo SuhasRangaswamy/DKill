@@ -215,7 +215,7 @@ The layout adapts to the screen, from small phones to tablets, and stays clear o
 | Control | Beginner | Advanced |
 |---|---|---|
 | Throttle slider (left edge) | Helicopter: climb / descend, springs back to hover. Mustang: fast / slow, stays where you leave it | Throttle (collective), 0 to 100 %. It stays where you leave it |
-| Yaw slider (beside it) | Torque pedals; steers the Mustang on the ground | Same |
+| Yaw slider (right side, next to FIRE, or above the on-screen stick) | Torque pedals; steers the Mustang on the ground | Same |
 | Tilt top of phone away / back | Fly forward / back | Cyclic forward / back |
 | Tilt left / right | Turn | Bank (turns the helicopter in forward flight) |
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
