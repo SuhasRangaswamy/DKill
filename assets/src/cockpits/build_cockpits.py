@@ -6,6 +6,7 @@
     blender --background assets/src/as350/as350.blend --python assets/src/cockpits/build_cockpits.py -- as350 assets/models/as350_cockpit.glb [PICTURE.png]
     blender --background --factory-startup --python assets/src/cockpits/build_cockpits.py -- mustang assets/models/mustang_cockpit.glb [PICTURE.png]
     (the same with a10 and a10_cockpit.glb)
+    blender --background assets/src/mi17/mi17.blend --python assets/src/cockpits/build_cockpits.py -- mi17 assets/models/mi17_cockpit.glb [PICTURE.png]
 
 The helicopters reuse the window frames and nose of the outside model, so the view out is the real one.
 Nodes the game moves or draws on: stick, collective/throttle, pedal_L, pedal_R, scr_* (live displays, UV 0..1).
@@ -104,6 +105,16 @@ def screen(name, w, h, x=0, y=0, bezel=.020, keys=6, z=.004):
     m.T = M
     m.quad((x - w / 2, y - h / 2, z), (w, 0, 0), (0, h, 0), (0, 0, 1, 1))
     nodes.append(m.done(normals=False))
+
+
+def gauge(name, d, x, y, n=36):
+    """Round live instrument with a raised rim, in the current plane."""
+    m = Mesh('scr_' + name, SCREEN)
+    m.T = P.T
+    c = [(math.cos(math.tau * i / n), math.sin(math.tau * i / n)) for i in range(n)]
+    m.raw([(x + u * d / 2, y + v * d / 2, .006) for u, v in c], [tuple(range(n))], uvs=[[(.5 + u * .5, .5 + v * .5) for u, v in c]])
+    nodes.append(m.done(normals=False))
+    P.tube([(x + u * d * .515, y + v * d * .515, .007) for u, v in c + c[:1]], d * .035 + .001, 0x0c0d0e, 6)
 
 
 def moving(name, at, build):
@@ -516,6 +527,171 @@ def as350():
     return hull, (1.60, EY, 1.80), (1, .12, -.26)
 
 
+FIT = Vector((.38, 0, -.17))                # Mi-17: everything inside is built round the old nose, then moved to the new windscreen
+
+
+def mi17_fit(parts):
+    """Moves the inside forward and trims whatever would stick out through the hull."""
+    from mathutils.bvhtree import BVHTree
+    h = next(o for o in hull if o.name == 'shell_fuselage')
+    tree = BVHTree.FromPolygons([h.matrix_world @ v.co for v in h.data.vertices], [tuple(q.vertices) for q in h.data.polygons])
+    for o in list(parts) + list(nodes):
+        if o.location.length > 1e-6:
+            o.location += FIT; continue
+        o.data.transform(Matrix.Translation(FIT))
+        if o not in parts:
+            continue
+        n = 0
+        for v in o.data.vertices:
+            p = v.co; s = 1 if p.y > 0 else -1
+            if p.z > 1.45 or abs(p.y) < .05:
+                continue
+            q = tree.ray_cast(Vector((p.x, 0, p.z)), Vector((0, s, 0)), 1.6)[0]
+            if q and abs(q.y) - .025 < abs(p.y):
+                p.y = s * (abs(q.y) - .025); n += 1
+        print('trimmed', o.name, n)
+    bpy.context.view_layer.update()
+
+
+def mi17():
+    # After two photographs of the flight deck: turquoise panels of round dials left and right, each with a black side hood, a frame
+    # with a view down between them, a sloping console in the middle, and a wide turquoise roof panel. The pilot sits on the left.
+    SKIN.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.155, .18, .19, 1)
+    for n, q in (('fuselage', 'fuselage_old'), ('fuselage_seat', 'fuselage')):        # the version of the nose with panes below
+        bpy.data.objects[n].name = q
+    hull = shell(['fuselage', 'frame_seat'], lambda c: c.x > 2.40)
+    hull[0].data.flip_normals()
+    TEAL, TEAL2, FLOOR, WALL, HOOD, EY = 0x2aa396, 0x1c7d73, 0x6f7a86, 0x707b80, 0x141617, .56
+    for k in range(19):                     # in strips, so that each can be cut to the width of the hull
+        P.box((.1, 2.05, .03), (2.50 + k * .1, 0, .985), FLOOR)
+    P.box((.05, 2.3, 2.0), (2.46, 0, 1.80), WALL)
+    P.box((.03, .70, 1.62), (2.50, 0, 1.80), 0x59646a, bevel=.01)
+    for k in range(9):
+        P.box((.012, 1.5, .004), (3.0 + k * .13, 0, 1.002), 0x616b76)
+    PX, ZC = 4.20, 1.585
+    def face(s):                            # outline of one panel; s = 1: left panel. x grows to the reader's right, away from the middle for s = -1
+        o = [(-.245, .225), (.225, .225), (.245, .205), (.245, -.215), (.225, -.235), (-.10, -.235), (-.245, -.06)]
+        return o if s > 0 else [(-x, y) for x, y in reversed(o)]
+    for s in (1, -1):
+        M = plane((PX, s * EY, ZC), (0, -1, 0), (.16, 0, 1))
+        on(M)
+        o = face(s); n = len(o)
+        P.raw([(x, y, z) for z in (0, -.09) for x, y in o], [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)], TEAL)
+        # hood: a black band over the top that drops down the outer side
+        h = [(.250, .236), (.24, .262), (-.27, .262), (-.44, .235), (-.475, .19), (-.40, -.12), (-.27, -.20)]
+        h = [(s * x, y) for x, y in h]
+        P.loft([[Vector((x * k, y * k + dy, z)) for x, y in h] for z, k, dy in ((-.12, .97, 0), (.10, 1.0, 0), (.125, 1.012, 0), (.125, .985, 0), (.09, .97, 0), (-.05, .955, 0))], HOOD, close=False)
+        P.raw([(s * x, y, -.02) for x, y in ((-.245, .235), (-.44, .225), (-.462, .185), (-.39, -.12), (-.27, -.19), (-.10, -.235), (-.245, -.06))], [(0, 1, 2, 3, 4, 6), (4, 5, 6)], HOOD)
+        # six live dials round the big horizon; smaller fixed ones between
+        t = '' if s > 0 else '2'
+        for name, x, y, d in (('asi', -.165, .150, .088), ('vsi', -.055, .150, .088), ('alt', .165, .150, .098), ('mihor', .035, .005, .150), ('hsi', .035, -.155, .112), ('nr', .175, .010, .092)):
+            x *= s if name in ('asi', 'alt', 'vsi', 'nr') else 1
+            gauge(name + t, d, x if name not in ('mihor', 'hsi') else s * .035, y)
+        for x, y, r_ in ((-.185, .035, .032), (-.115, .055, .028), (.060, .150, .034), (-.105, -.025, .030), (-.085, -.120, .034), (.150, -.090, .030), (.205, -.150, .026), (.140, -.175, .028)):
+            x *= s
+            S.cyl((x, y, 0), (x, y, .010), r_, 0x0d0f10, r_ * .96, 22); P.cyl((x, y, .010), (x, y, .011), r_ * .84, 0x1b1e1f, n=20)
+            q = rnd.uniform(-2.2, 2.2)
+            P.box((.003, r_ * .74, .001), (x + math.sin(q) * r_ * .3, y + math.cos(q) * r_ * .3, .012), 0xf0f0e6, (0, 0, -q))
+            for i in range(9):
+                q = -2.3 + i * .575
+                P.box((.0022, r_ * .18, .001), (x + math.sin(q) * r_ * .70, y + math.cos(q) * r_ * .70, .0115), 0xe6e6dc, (0, 0, -q))
+        for x, y in ((-.225, .207), (.225, .207), (.225, -.215), (-.09, -.218), (0, .207)):
+            P.cyl((s * x, y, 0), (s * x, y, .003), .006, 0x59696a, n=8)
+        for k in range(4):
+            toggle(s * (-.02 + k * .028) + s * .16, -.218)
+        on(None)
+        P.tube([(PX + .05, s * (EY - .02), 1.36), (PX + .02, s * (EY + .02), 1.18), (PX - .02, s * (EY + .06), 1.0)], .022, 0x23282a, 8)       # foot of the panel
+    # frame between the panels, with a curved top bar, and the two black posts down to the console
+    P.tube([(PX + .04, .275, 1.79), (PX + .04, .22, 1.815), (PX + .04, 0, 1.835), (PX + .04, -.22, 1.815), (PX + .04, -.275, 1.79)], .017, 0xc9cbc0, 10)
+    for s in (1, -1):
+        P.tube([(PX + .02, s * .285, 1.80), (PX + .01, s * .285, 1.42), (PX - .06, s * .235, 1.30), (PX - .12, s * .225, 1.0)], .017, 0x1a1d1f, 8)
+    P.box((.02, .50, .016), (PX + .04, 0, 1.545), 0x3c4448, bevel=.004)
+    P.box((.03, .13, .10), (PX - .02, 0, 1.445), 0x101213, (0, -.25, 0), .008); on(plane((PX - .038, 0, 1.445), (0, -1, 0), (.25, 0, 1))); label('placard', .10, .05); on(None)
+    # middle console: gauges on the upright part, radios on the slope
+    P.box((.30, .40, .40), (PX - .10, 0, 1.17), TEAL2, bevel=.015)
+    M = plane((PX - .295, 0, 1.30), (0, -1, 0), (.35, 0, 1))
+    on(M)
+    P.box((.41, .17, .03), (0, .01, -.016), TEAL, bevel=.006)
+    for k, nme in enumerate(('ng', 'egt', 'trq', 'fuel')):
+        gauge(nme, .078, -.144 + k * .096, .025)
+    for k in range(8):
+        P.box((.030, .012, .005), (-.145 + k * .041, -.050, .003), (0xb3261c, 0xd49a1e, 0x2f9a4a, 0x3a3f41)[k % 4], bevel=.0015)
+    M = plane((PX - .43, 0, 1.165), (0, -1, 0), (1, 0, .42))
+    on(M)
+    P.box((.41, .40, .10), (0, 0, -.052), TEAL, bevel=.01)
+    for x, y, w, h, m_ in ((-.105, .135, .17, .085, 'kt'), (.075, .135, .11, .085, 'tb'), (.160, .06, .06, .22, 'gt'), (-.105, .03, .17, .09, 'kk'), (.065, .03, .09, .09, 'kt'), (-.03, -.085, .30, .085, 'ktb'), (.02, -.170, .32, .035, 't')):
+        P.box((w, h, .008), (x, y, .002), 0x151819, bevel=.002)
+        P.T = M @ Matrix.Translation((x, y, .006)); S.T = L.T = P.T
+        controls(w * .92, h * .9, max(2, int(w / .032)), max(1, int(h / .036)), m_)
+        on(M)
+    screen('com', .10, .026, -.11, .183, .006, 0)
+    on(None)
+    # roof: three turquoise panels full of black switch plates, tilted towards the pilots
+    def roofpanel(at, ru, up, w, h, blocks):
+        M = plane(at, ru, up)
+        on(M)
+        P.box((w, h, .05), (0, 0, -.026), TEAL, bevel=.010)
+        for x, y, bw, bh, m_ in blocks:
+            P.box((bw, bh, .008), (x, y, .002), 0x141718, bevel=.002)
+            P.T = M @ Matrix.Translation((x, y, .006)); S.T = L.T = P.T
+            controls(bw * .93, bh * .92, max(2, int(bw / .030)), max(1, int(bh / .036)), m_)
+            on(M)
+        for i in range(7):
+            for e in (-1, 1):
+                P.cyl((-w / 2 + w * (i + .5) / 7, e * (h / 2 - .012), 0), (-w / 2 + w * (i + .5) / 7, e * (h / 2 - .012), .003), .005, 0x0e5a52, n=6)
+        on(None)
+    # seen from the seats: right is -y, "up" the panel is backwards and up
+    roofpanel((3.63, 0, 2.565), (0, -1, 0), (-1, 0, .42), 1.02, .36, ((-.36, .07, .20, .13, 'tb'), (-.40, -.10, .11, .10, 'kt'), (-.27, -.08, .08, .16, 'gb'), (-.09, .10, .19, .10, 'b'), (-.09, -.03, .19, .10, 'gb'), (-.09, -.125, .19, .05, 't'), (.10, .08, .15, .13, 'tk'), (.10, -.075, .15, .14, 'gtg'), (.30, .07, .19, .15, 'kt'), (.28, -.10, .13, .10, 'tb'), (.42, -.09, .10, .13, 'kt')))
+    roofpanel((3.24, 0, 2.70), (0, -1, 0), (-1, 0, .10), 1.05, .40, ((-.32, 0, .28, .28, 'tb'), (.03, .0, .36, .30, 'bbbt'), (.36, 0, .26, .28, 'kt')))
+    for s in (1, -1):
+        roofpanel((3.42, s * .70, 2.55), (.12, -1, .55 * s), (-1, 0, .30), .34, .50, ((-.07 * s, .10, .15, .18, 'tb'), (.08 * s, .10, .12, .16, 'kt'), (0, -.13, .27, .13, 'tk')))
+    # fans, compass and lamps under the roof
+    for y in (.20, -.20):
+        P.tube([(3.98, y, 2.48), (3.97, y, 2.40)], .008, 0x15181a, 6); P.cyl((3.99, y, 2.36), (3.93, y, 2.35), .034, 0x1d2022, .026, 14)
+        P.tube([(3.945 , y + .062 * math.cos(t), 2.355 + .062 * math.sin(t)) for t in (math.tau * i / 20 for i in range(21))], .0035, 0x32383a, 5)
+        for k in range(3):
+            t = k * math.tau / 3; P.box((.004, .024, .050), (3.945, y + .032 * math.sin(t), 2.355 + .032 * math.cos(t)), 0x474e50, (-t, .0, 0))
+    P.box((.06, .085, .075), (4.22, 0, 2.30), 0x101213, bevel=.014); P.cyl((4.186, 0, 2.30), (4.188, 0, 2.30), .028, 0x2d3336, n=16); P.tube([(4.22, 0, 2.33), (4.16, 0, 2.46)], .007, 0x23282a, 6)
+    for s in (1, -1):                       # padded posts beside the windscreen, sun visors
+        P.box((.10, .34, .018), (3.82, s * .56, 2.545), 0x6b5a3a, (0, .35, 0), .006)
+        P.box((.50, .05, .05), (3.35, s * 1.13, 1.80), 0x5d676c, bevel=.015); P.tube([(3.50, s * 1.10, 1.83), (3.45, s * 1.05, 1.90), (3.25, s * 1.05, 1.90), (3.20, s * 1.10, 1.83)], .011, 0x1a1d1f, 8)
+        P.box((1.25, .09, .55), (3.15, s * 1.10, 1.25), WALL, (s * -.12, 0, 0), .02); P.box((.30, .05, .20), (3.65, s * 1.03, 1.35), 0x3a4246, bevel=.012)
+        P.tube([(3.95, s * 1.05, 1.05), (3.60, s * 1.02, 1.08), (3.0, s * 1.02, 1.10)], .018, 0x353c40, 8)
+        rivets([(2.7, s * 1.055, 1.50), (3.7, s * 1.055, 1.50)], 18)
+    # seats: grey shells with the patterned yellow cushion
+    for y in (EY, -EY):
+        seat(3.14, y, 1.40, 0xa89343, .46, .66, shell=0x6d797e)
+        P.box((.42, .40, .34), (3.34, y, 1.16), 0x4a5256, bevel=.02)
+        for i in range(26):
+            P.ball((3.17 + rnd.random() * .38, y + rnd.uniform(-.2, .2), 1.446 - .06 * 0), (.022, .016, .004), rnd.choice((0x7a6a28, 0xc9b56a, 0x8a7a36)), 7)
+    P.box((.34, .32, .06), (2.95, 0, 1.34), 0x7a4a2e, bevel=.02)                                                          # flight engineer's folding seat
+    # stick on a bent column, collective on the left of each seat, wide pedals
+    def cyc(m):
+        m.tube([(0, 0, 0), (-.01, 0, .18), (-.06, 0, .34), (-.10, 0, .44)], .017, 0x2a2f31, 12); m.tube([(-.098, 0, .43), (-.118, 0, .50), (-.112, 0, .565)], [.021, .025, .026], 0x0c0d0e, 14)
+        m.box((.055, .066, .042), (-.106, 0, .588), 0x0c0d0e, (0, .3, 0), .012); m.box((.012, .014, .045), (-.080, 0, .535), 0x33383b, bevel=.004)
+        for dx, dy, c in ((-.128, .018, 0xc4243a), (-.128, -.018, 0xd49a1e), (-.120, 0, 0x9aa0a2)):
+            m.cyl((dx + .010, dy, .598), (dx - .004, dy, .612), .0078, c, n=10)
+    moving('stick', (3.80, EY, 1.0), cyc); moving('stick2', (3.80, -EY, 1.0), cyc)
+    def coll(m):
+        m.tube([(0, 0, 0), (.20, 0, .08), (.40, 0, .19)], .018, 0x2a2f31, 12); m.cyl((.30, 0, .135), (.40, 0, .19), .027, 0x101112, n=16)
+        m.box((.085, .075, .05), (.435, 0, .212), 0x16191a, (0, -.45, 0), .012)
+        for dx, dy, c in ((-.014, .018, 0x5b6163), (.014, .018, 0xa3201a), (0, -.018, 0xd49a1e)):
+            m.cyl((.430 + dx, dy, .232 + dx * .4), (.424 + dx, dy, .250 + dx * .4), .008, c, n=10)
+    moving('collective', (3.08, EY + .33, 1.24), coll)
+    P.T = Matrix.Translation((3.08, -EY + .33, 1.24)); coll(P); on(None)
+    def ped(m):
+        m.tube([(.03, 0, -.06), (.01, 0, .02), (0, 0, .08)], .014, 0x33393c, 8); m.box((.025, .11, .15), (0, 0, .10), 0x2b3033, (0, .45, 0), .008)
+        for k in range(4):
+            m.box((.006, .10, .010), (-.022 + k * .015 - .006, 0, .055 + k * .030), 0x6d7679, (0, .45, 0))
+    for y in (EY, -EY):
+        for s, nme in ((.12, 'pedal_L'), (-.12, 'pedal_R')):
+            if y > 0:
+                moving(nme, (4.16, y + s, 1.06), ped)
+            else:
+                P.T = Matrix.Translation((4.16, y + s, 1.06)); ped(P); on(None)
+    return hull, (3.36 + FIT.x, EY, 2.16 + FIT.z), (1, -.16, -.24)
+
+
 def mustang():
     X = lambda s: 3.4 - s
     GRN, DGR = 0x55683c, 0x3e4d2e
@@ -806,16 +982,18 @@ def a10():
     return [], (X(4.26), 0, .98), (1, 0, -.22)
 
 
-hull, eye, look = {'a10': a10, 'viper': viper, 'venom': venom, 'as350': as350, 'mustang': mustang}[KIND]()
+hull, eye, look = {'a10': a10, 'viper': viper, 'venom': venom, 'as350': as350, 'mi17': mi17, 'mustang': mustang}[KIND]()
 parts = [P.done(), S.done(), L.done(normals=False)]
+if KIND == 'mi17':
+    mi17_fit(parts)
 keep = set(hull) | set(parts) | set(nodes)
 for o in list(bpy.data.objects):
     if o not in keep:
         bpy.data.objects.remove(o)
 bpy.context.view_layer.update()
-big = [o for o in parts[:2]] + [o for o in hull if o.name == 'shell_fuselage' and KIND in ('venom', 'as350')]
+big = [o for o in parts[:2]] + [o for o in hull if o.name == 'shell_fuselage' and KIND in ('venom', 'as350', 'mi17')]
 for o in big:
-    split_long(o, (.11 if KIND == 'venom' else .08) if o.name == 'interior' else .14)
+    split_long(o, {'venom': .11, 'mi17': .22}.get(KIND, .08) if o.name == 'interior' else .14)
 blk = [o for o in keep if 'glass' not in o.name and not o.name.startswith('scr_')]
 bake_ao([o for o in big] + [o for o in nodes if o.data.materials[0] == PARTS], blk, .32, 24, .22)
 print('triangles', sum(tris(o) for o in keep), {o.name: tris(o) for o in keep if tris(o) > 1500})
@@ -834,4 +1012,6 @@ if PIC:
         if 'glass' in o.name:
             o.hide_render = True
     studio(eye, Vector(eye) + Vector(look), PIC, (1280, 800), 21, 12, (48, 0, 150))
+    if KIND == 'mi17':                      # from between the seats, as in the photograph
+        studio((3.18, 0, 2.01), (4.58, 0, 1.68), PIC.replace('.png', '_back.png'), (1000, 680), 17, 12, (48, 0, 150))
 print('eye', eye)

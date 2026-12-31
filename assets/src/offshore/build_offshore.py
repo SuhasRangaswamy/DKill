@@ -517,11 +517,11 @@ def jackup_rig():
     helideck(H, 15.5, 11, 0xb3241f, WHITE, turn=math.pi / 2, frame=OFF)
     for y in (-13, -7, -1):
         bar((HL - .3, y, 4), (HL + 13, y, 14.2), .32, WHITE, S, 8); bar((HL - .3, y, 14), (HL + 13, y, 14.2), .25, WHITE, S, 8); bar((HL - .3, y, 9), (HL + 5, y, 14.2), .2, WHITE, S, 6)
-    # heavy crane at the other end, boom laid along the barge
+    # heavy crane at the other end, boom laid along the barge, clear of the helideck and between the legs
     base = Vector((-HL + 11, 0, 13.4))
     S.cyl((base.x, 0, Z1), base, 3.4, PALE, 3.0, 24); S.cyl((base.x, 0, 12.8), base, 4.4, WHITE, n=24)
     m = Mesh('crane_1', STEEL, 50)
-    m.T = Matrix.Translation(base) @ Matrix.Rotation(math.radians(5.5), 4, 'Z')
+    m.T = Matrix.Translation(base) @ Matrix.Rotation(math.radians(9.5), 4, 'Z')
     m.cyl((0, 0, 0), (0, 0, 1.2), 3.8, WHITE, n=24)
     m.box((12, 8, .8), (-1.5, 0, 1.6), OFF); m.box((6, 6.5, 4), (-4.6, 0, 4), WHITE, bevel=.2); m.box((3, 2.4, 3), (3, 4.4, 3.4), WHITE, bevel=.2); m.box((.1, 2, 1.4), (4.54, 4.4, 3.9), 0x1c2730)
     for y in (-1.6, 1.6):
@@ -539,9 +539,9 @@ def jackup_rig():
     m.box((44, 1.0, .12), (36, 0, 4.9), OFF)
     m.cyl((78, -.7, 2), (78, .7, 2), .9, DARK, n=14); bar((78, 0, 1.4), (78, 0, -5), .07, BLK, m); m.box((1.1, .8, 1.8), (78, 0, -5.6), YEL, bevel=.15)
     CR.append((m, base))
-    for y in (0, 4.6):
+    for y in (4.4, 9.0):
         bar((HL - 12.5, y, Z1 + 9), (HL - 12.5, y, 14), .35, WHITE, S, 8)       # boom rest
-    S.box((1, 7, .5), (HL - 12.5, 2.4, 14.1), WHITE)
+    S.box((1, 7, .5), (HL - 12.5, 6.7, 14.1), WHITE)
     # things on the open deck
     for x, y, w, d, h, c in ((10, 15, 6, 2.5, 2.6, WHITE), (3, 15.5, 2, 2, 1.4, OFF), (-3, 13, 3, 2.4, 1.4, DK), (-8, 15.4, 4, 2.4, 1.0, 0x5c6a73), (-14, 12.4, 2.4, 2.4, 1.2, OFF), (8, -14, 6, 2.5, 2.6, 0x4a6c8c), (1, -14.6, 6, 2.5, 2.6, WHITE), (-7, -13.4, 6, 2.5, 2.6, OFF), (-13, -15, 3, 2, 2, YEL)):
         S.box((w, d, h), (x, y, Z1 + h / 2), c, bevel=.08)

@@ -2,6 +2,7 @@
 //   AH-1Z: the pilot sits in the rear seat behind a deep hood with two large displays and one small one; side-stick controls.
 //   UH-1Y: side by side, pilot on the right; two large displays each, two small ones in the middle, keyboards, pedestal, overhead panel.
 //   AS350: pilot on the right, wide black panel under a curved hood, large map on the left, engine displays in the middle, radio console, green roof windows.
+//   Mi-17: pilot on the left, turquoise panels of round dials with black side hoods, a view down between them, sloping console, wide roof panel.
 //   P-51D: K-14 gunsight above a black panel of round gauges, green tub, throttle quadrant on the left.
 // Drawn in its own pass with a short near plane, on top of the finished world image, through the same eye and the same head
 // direction as the world, so the window frames and the sight stay where they belong.
@@ -10,9 +11,9 @@ import { U, clamp, patch } from './shared.js';
 import { propDisc } from './plane.js';
 
 // The eye, right / up / back from the aircraft's origin, and how far below it the Blender model's zero lies.
-export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.40, -.17, -1.58), mustang: new THREE.Vector3(0, .775, .87), a10: new THREE.Vector3(0, .98, -3.59) };
-const DROP = { viper: -2, venom: -2, as350: -2, mustang: 0, a10: 0 };
-export const TILT = { viper: -.15, venom: -.17, as350: -.25, mustang: -.13, a10: -.20 };             // the head rests a little below the horizon, so the panel shows
+export const EYE = { viper: new THREE.Vector3(0, .455, -1.50), venom: new THREE.Vector3(.55, -.125, -2.28), as350: new THREE.Vector3(.40, -.17, -1.58), mi17: new THREE.Vector3(-.56, -.01, -3.74), mustang: new THREE.Vector3(0, .775, .87), a10: new THREE.Vector3(0, .98, -3.59) };
+const DROP = { viper: -2, venom: -2, as350: -2, mi17: -2, mustang: 0, a10: 0 };
+export const TILT = { viper: -.15, venom: -.17, as350: -.25, mi17: -.22, mustang: -.13, a10: -.20 };             // the head rests a little below the horizon, so the panel shows
 
 // Screens: each is a small canvas redrawn from the live flight data.
 const G = '#7dffa6', W = '#e8f2ee', A = '#ffc24b', R = '#ff5a45', C = '#63d7ff';
@@ -57,6 +58,15 @@ const A10 = {
     text(g, Math.round(s.speed * 1.944), 34, h * .56, L, 30); text(g, Math.round(s.alt * 3.281 / 10) * 10, w - 40, h * .56, L, 30); text(g, (s.load || 1).toFixed(1) + ' G', 36, h * .63, L, 19); text(g, s.onGround ? 'NAV' : 'GUNS', c, h * .74, L, 24); text(g, s.ammo, w - 36, h * .63, L, 19); if (s.range) text(g, (s.range / 1000).toFixed(1) + ' KM', c, h * .80, L, 21);
     g.save(); g.beginPath(); g.rect(36, h * .84, w - 72, h * .13); g.clip(); for (let a = -20; a <= 20; a += 5) { const q = Math.round((s.heading + a) / 5) * 5, x = c + (q - s.heading) * 5; line(g, x, h * .87, x, h * (q % 10 ? .885 : .90), L, 3); if (q % 10 === 0) text(g, String(((q % 360 + 360) % 360) / 10).padStart(2, '0'), x, h * .93, L, 20); } g.restore(); line(g, c, h * .845, c, h * .868, L, 3);
   },
+};
+// --- Mi-17: rotor speed, engine and fuel dials. The other round instruments are shared.
+const MI = {
+  nr(g, w, h, s) { dial(g, w, h, 'ROTOR %', [0, 20, 40, 60, 80, 100], 110, 300, s.rpm * 95, 180); },
+  ng(g, w, h, s) { dial(g, w, h, 'ENGINE %', [0, 20, 40, 60, 80, 100], 110, 300, s.engine ? 62 + 34 * clamp(s.coll, 0, 1) : s.rpm * 40, 180); },
+  egt(g, w, h, s) { dial(g, w, h, 'EGT x100', [0, 2, 4, 6, 8, 10], 10, 280, s.engine ? 4.2 + 4 * clamp(s.coll, 0, 1) : .4 + s.rpm * 2, 180); },
+  trq(g, w, h, s) { dial(g, w, h, 'PITCH', [0, 3, 6, 9, 12, 15], 15, 280, 1 + 13 * clamp(s.coll, 0, 1), 180); },
+  fuel(g, w, h) { dial(g, w, h, 'FUEL x100', [0, 5, 10, 15, 20, 25], 28, 280, 21, 180); },
+  mihor: A10.adi,
 };
 const PAGES = {
   flight(g, w, h, s) {                          // attitude, speed, height, heading
@@ -113,6 +123,7 @@ const PAGES = {
   alt(g, w, h, s) { const f = Math.max(0, s.alt * 3.281); dial(g, w, h, 'ALT', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 10, 360, f % 1000 / 100, 0, f % 10000 / 1000); text(g, Math.round(f), w / 2, h * .72, W, 24); },
   vsi(g, w, h, s) { dial(g, w, h, 'FT/MIN x1000', [-2, -1, 0, 1, 2], 2, 320, clamp(s.vs * .19685, -2, 2), -90, null, -2); },
   ...A10,
+  ...MI,
   p51,
 };
 function radio(g, w, h, rows) { g.fillStyle = '#0c7a45'; g.fillRect(0, 0, w, h); const k = h / rows.length; rows.forEach(([a, b, c, d], i) => { const y = k * (i + .5), s = Math.min(30, k * .55); text(g, a, 10, y, '#eafff2', s, 'left'); if (b) text(g, b, w * .28, y, '#eafff2', s, 'left'); if (c) text(g, c, w * .60, y, '#eafff2', s, 'left'); if (d) text(g, d, w - 10, y, '#eafff2', s, 'right'); }); }
@@ -188,8 +199,9 @@ export class Cockpit {
       if (m.name.startsWith('sightglass')) { o.castShadow = false; m.depthWrite = false; m.side = THREE.DoubleSide; } else m.side = THREE.DoubleSide;
     });
     for (const k in n) if (k.startsWith('scr_')) {
-      const page = k.slice(4).replace('map2', 'map'), o = n[k], c = document.createElement('canvas'); const b = new THREE.Box3().setFromObject(o.isMesh ? o : o.children[0]);
-      if (page === 'p51') { c.width = 960; c.height = 616; } else if (page === 'hud') { c.width = 384; c.height = 660; } else if (A10[page] && page !== 'adi') { c.width = c.height = 224; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > (type === 'as350' ? 60 : 200) && c.height < 500)) c.height = 320; }
+      const page = k.slice(4).replace('map2', 'map').replace(/2$/, ''), o = n[k], twin = type === 'mi17' && screens.find(q => q.page === page); if (twin) { o.traverse(q => { if (q.isMesh) q.material = twin.mat; }); continue; }      // both pilots see the same picture
+      const c = document.createElement('canvas'); const b = new THREE.Box3().setFromObject(o.isMesh ? o : o.children[0]);
+      if (page === 'p51') { c.width = 960; c.height = 616; } else if (page === 'hud') { c.width = 384; c.height = 660; } else if (page === 'mihor' || page === 'hsi' && type === 'mi17') { c.width = c.height = 320; } else if (A10[page] && page !== 'adi' || type === 'mi17' && page !== 'com') { c.width = c.height = 224; } else { c.width = 384; c.height = Math.round(384 * (b.max.y - b.min.y) / (b.max.z - b.min.z || 1)); if (!(c.height > (type === 'as350' || type === 'mi17' ? 60 : 200) && c.height < 500)) c.height = 320; }
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
       // glass displays glow by themselves; painted gauges are lit by the sun like the rest of the panel
       const mat = page === 'p51' ? new THREE.MeshStandardMaterial({ map: tex, roughness: .55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: page === 'hud', depthWrite: page !== 'hud' });

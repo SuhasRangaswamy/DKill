@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WORLD, WATER, U, patch, clamp, damp, wrapDelta } from './shared.js';
 import { Kit } from './drones.js';
+import { Logging, LOAD_AT, bundle } from './logging.js';
 
 const WOOD = 0x7a5a38, LOG = 0x5f4329, STONE = 0x77756f, SNOW = 0xe4e9ee, RED = 0xa8321f, SLATE = 0x3c4248, GREEN = 0x3f5c46, METAL = 0x9aa0a4, DARK = 0x1d2023, WARM = 0xffb765, PAD = 12;
 // name, height range, what makes a good place (lower is better), buildings
@@ -14,6 +15,7 @@ const PLACES = [
   { name: 'High Meadow', kind: 'farm', lo: 330, hi: 620, rate: (h, s) => s * 900 },
   { name: 'Pinewood Camp', kind: 'camp', lo: 110, hi: 330, rate: (h, s, up, f) => s * 900 - f * 60 },
   { name: 'Lakeside Village', kind: 'village', lo: 42.5, hi: 58, rate: (h, s) => s * 900 + h },
+  { name: 'Valley Sawmill', kind: 'sawmill', lo: 43, hi: 150, rate: (h, s, up, f) => s * 900 - f * 40 + h * .2 },
 ];
 const deckMat = () => {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#8d7350'; g.fillRect(0, 0, 512, 512);
@@ -33,6 +35,7 @@ export class Outposts {
       pts[k].sort((a, b) => a[0] - b[0]); const far = (x, z, a, b) => Math.hypot(wrapDelta(x - a), wrapDelta(z - b));
       for (const [, x, z] of pts[k]) { if (bases.pads.some(b => far(x, z, b.x, b.z) < 1300) || list.some(b => far(x, z, b.x, b.z) < 2200) || road.some(q => far(x, z, q[0], q[1]) < 90)) continue; list.push(this.build(scene, T, P, x, z)); break; }
     });
+    this.mill = list.find(o => o.kind === 'sawmill'); this.woods = new Logging(scene, T, bases, list, road, this.mill || list[0]);
     U.uAttr.value.needsUpdate = true;
   }
   build(scene, T, P, x, z) {
@@ -57,6 +60,12 @@ export class Outposts {
     if (K === 'farm') { house(25, -8, 8, 11, 3.6, LOG, RED, .3); house(-25, -14, 9, 15, 4.4, RED, SLATE, -.4); house(-24, 16, 5, 6, 2.6, LOG, WOOD, .9); crates(16, 14); }
     if (K === 'camp') { house(24, 6, 7, 12, 3, LOG, GREEN, .2); house(-22, -16, 6, 8, 2.8, LOG, GREEN, .8); tent(-18, 16, GREEN, .5); tent(-24, 10, GREEN, .9); const { g } = at(6, -24); for (let i = 0; i < 9; i++) k.cyl(.32, .32, 7, LOG, [2 + i % 5 * .7, g + .3 + (i / 5 | 0) * .6, -24], [Math.PI / 2, 0, 0], 8); }
     if (K === 'village') { for (const [u, v, w, d, r, a, b] of [[25, -12, 6, 9, .3, SNOW, RED], [27, 10, 7, 8, -.2, 0xc9a86a, SLATE], [-24, -16, 6, 8, .6, RED, SLATE], [-28, 6, 7, 10, 1.4, SNOW, RED], [-16, 26, 6, 8, .2, 0x7f97a3, SLATE], [10, 30, 6, 7, -.5, SNOW, RED]]) house(u, v, w, d, 3.2, a, b, r); }
+    if (K === 'sawmill') {
+      const { g, m } = at(26, -4), P4 = [[-5, -8], [5, -8], [5, 8], [-5, 8], [-5, 0], [5, 0]]; for (const [a, b] of P4) k.box(.45, g - m + 6, .45, LOG, [26 + a, (g + m) / 2 + 2, -4 + b]);                     // open saw shed
+      const s = new THREE.Shape(); s.moveTo(-6.4, 0); s.lineTo(6.4, 0); s.lineTo(0, 3); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 18, bevelEnabled: false }).translate(0, 0, -9), RED, [26, g + 5, -4]); k.box(1.4, 1, 13, METAL, [26, g + .7, -4]); k.cyl(1.1, 1.1, .08, METAL, [26, g + 1.5, -4], [0, 0, Math.PI / 2], 24); bundle(k, [1], 7, [26, g + 1.2, 0], .38); ob.push([26, -4, 8.5, g + 8]);
+      house(-24, -14, 6, 8, 3, LOG, SLATE, .5); for (const [u, v] of [[-22, 10], [-16, 19]]) bundle(k, [7, 6, 5, 4], 8, [u, at(u, v).g - .2, v], .36, .6);
+      for (const [u, v] of [[14, 20], [18.5, 20], [16, 25]]) { const q = at(u, v).g; for (let i = 0; i < 6; i++) k.box(2.2, .24, 4.4, i & 1 ? 0xc39a62 : 0xb58a52, [u, q + .2 + i * .3, v]); } k.add(new THREE.ConeGeometry(3.2, 2.4, 16), 0xc9a873, [30, at(30, 11).g + .7, 11]);
+    }
     { const { g } = at(9, 15), h = Math.max(g, -2); k.cyl(.07, .09, 7, METAL, [9, h + 3.5, 15]); k.add(new THREE.CylinderGeometry(.22, .62, 3.2, 10, 1, true), 0xe8590c, [10.7, h + 6.8, 15.5], [-.4, 0, Math.PI / 2 - .12]); }
     this.mat ||= patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }), 'outpost'); this.glow ||= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.glow.color.setScalar(5); this.deckM ||= deckMat();
     const G = new THREE.Group(), a = new THREE.Mesh(mergeGeometries(k.g), this.mat), b = new THREE.Mesh(mergeGeometries(k.glow), this.glow), c = new THREE.Mesh(new THREE.CircleGeometry(PAD, 40).rotateX(-Math.PI / 2), this.deckM); a.castShadow = a.receiveShadow = c.receiveShadow = true; G.add(a, b, c); G.position.set(x, y, z); scene.add(G);
@@ -64,9 +73,9 @@ export class Outposts {
   }
   // The offshore places join the list, and look after their own models.
   join(sea) { this.sea = sea; this.list.push(...sea.list); }
-  update(p) { this.sea?.update(p); for (const o of this.list) { if (o.sea) continue; o.x = p.x + wrapDelta(o.home.x - p.x); o.z = p.z + wrapDelta(o.home.z - p.z); o.G.position.set(o.x, o.y, o.z); o.G.visible = Math.hypot(o.x - p.x, o.z - p.z) < 5000; } }
-  deck(x, z, y) { for (const o of this.list) if (!o.sea && (x - o.x) ** 2 + (z - o.z) ** 2 < PAD * PAD) return o.y; return this.sea ? this.sea.deck(x, z, y) : -1e9; }
-  hit(p, r) { for (const o of this.list) { const u = p.x - o.x, v = p.z - o.z; if (Math.abs(u) > 60 || Math.abs(v) > 60) continue; for (const [a, b, R, top] of o.ob) if (Math.hypot(u - a, v - b) < R + r && p.y - 2 < o.y + top) return true; } return false; }
+  update(p) { this.sea?.update(p); this.woods.update(p); for (const o of this.list) { if (o.sea) continue; o.x = p.x + wrapDelta(o.home.x - p.x); o.z = p.z + wrapDelta(o.home.z - p.z); o.G.position.set(o.x, o.y, o.z); o.G.visible = Math.hypot(o.x - p.x, o.z - p.z) < 5000; } }
+  deck(x, z, y) { for (const o of this.list) if (!o.sea && (x - o.x) ** 2 + (z - o.z) ** 2 < PAD * PAD) return o.y; return Math.max(this.woods.deck(x, z, y), this.sea ? this.sea.deck(x, z, y) : -1e9); }
+  hit(p, r) { for (const o of this.list) { const u = p.x - o.x, v = p.z - o.z; if (Math.abs(u) > 60 || Math.abs(v) > 60) continue; for (const [a, b, R, top] of o.ob) if (Math.hypot(u - a, v - b) < R + r && p.y - 2 < o.y + top) return true; } return this.woods.hit(p, r); }
 }
 
 // air: light enough to drop from the Mustang. brittle: breaks when set down hard.
@@ -76,6 +85,7 @@ export const CARGO = {
   food: { name: 'Food and mail', note: 'Light and easy', kg: 500, air: true, brittle: 7 },
   fuel: { name: 'Fuel drums', note: 'Swings a little', kg: 900, brittle: 5 },
   timber: { name: 'Timber', note: 'Heavy', kg: 1400, brittle: 9 },
+  logs: { name: 'Logs', note: 'Pick them up on a hillside and fly them to the sawmill', kg: 1200, brittle: 9, hill: true },
   cabin: { name: 'Mountain cabin', note: 'Very heavy and catches the wind', kg: 2600, brittle: 5, drag: 3 },
 };
 const LOOK = {
@@ -83,6 +93,7 @@ const LOOK = {
   food(k) { k.box(2.1, .15, 2.1, WOOD, [0, .08, 0]); for (let i = 0; i < 8; i++) k.box(.96, .7, .96, [0xb48a54, 0xa07840, 0x5d6440, 0xc09a62][i % 4], [(i & 1 ? 1 : -1) * .5, .52 + (i >> 2) * .72, (i & 2 ? 1 : -1) * .5]); k.box(2.06, .05, .12, DARK, [0, 1.62, 0]); return 1.65; },
   fuel(k) { k.box(2.0, .15, 2.0, WOOD, [0, .08, 0]); for (const x of [-.48, .48]) for (const z of [-.48, .48]) { k.cyl(.44, .44, 1.35, 0xb3261c, [x, .84, z], undefined, 18); for (const y of [.45, .85, 1.25]) k.cyl(.46, .46, .05, 0x8d1c14, [x, y, z], undefined, 18); } k.box(1.9, .06, 1.9, DARK, [0, 1.0, 0]); return 1.55; },
   timber(k) { for (let i = 0; i < 12; i++) k.cyl(.24, .27, 6.4, i % 3 ? LOG : WOOD, [(i % 4 - 1.5) * .52, .3 + (i >> 2) * .47, 0], [Math.PI / 2, 0, 0], 10); for (const z of [-1.8, 1.8]) k.box(2.3, 1.55, .10, DARK, [0, .75, z]); return 1.55; },
+  logs(k) { const h = bundle(k, [3, 2], 7.4, [0, 0, 0], .40); for (const z of [-2.2, 2.2]) { k.box(2.5, .06, .12, DARK, [0, .03, z]); k.box(1.7, .06, .12, DARK, [0, h + .02, z]); for (const s of [1, -1]) k.rod([s * 1.25, .03, z], [s * .85, h + .02, z], .04, .04, DARK); } return h + .05; },
   cabin(k) { k.box(3.4, 2.3, 4.6, LOG, [0, 1.25, 0]); for (const y of [.5, .95, 1.4, 1.85]) k.box(3.46, .05, 4.66, 0x40301f, [0, y, 0]); const s = new THREE.Shape(); s.moveTo(-2, 0); s.lineTo(2, 0); s.lineTo(0, 1.3); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 5, bevelEnabled: false }).translate(0, 0, -2.5), 0x6d2a1e, [0, 2.4, 0]); k.box(.9, 1.8, .08, DARK, [0, 1.1, 2.34]); k.box(3.6, .2, 4.8, WOOD, [0, .1, 0]); return 3.6; },
   parcel(k) { k.cyl(.26, .26, 1.5, GREEN, [0, 0, 0], [Math.PI / 2, 0, 0]); k.ball(.26, GREEN, [0, 0, -.75]); k.cyl(.27, .27, .2, 0xe8590c, [0, 0, .2], [Math.PI / 2, 0, 0]); return .3; },
 };
@@ -97,17 +108,21 @@ export class Cargo {
     const ch = new THREE.SphereGeometry(2.6, 18, 7, 0, 6.2832, 0, 1.35); this.chuteGeo = ch; this.chuteMat = patch(new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: .9, side: THREE.DoubleSide }), 'chute');
   }
   mesh(id) { const L = this.geo[id] ||= (() => { const k = new Kit(), h = LOOK[id](k); return { g: mergeGeometries(k.g), h }; })(), m = new THREE.Mesh(L.g, this.mat); m.castShadow = m.receiveShadow = true; m.userData.h = L.h; return m; }
-  clear() { if (this.m) this.g.scene.remove(this.m); for (const d of this.drops) this.g.scene.remove(d.m, d.chute); this.drops = []; this.m = null; this.on = false; this.rope.visible = false; this.hang = 0; this.pull.set(0, 0, 0); this.state = 'none'; const h = this.g.heli; if (h) { h.sling = null; h.lift?.set(0, 0, 0); if (this.pods) { h.group.remove(...this.pods); this.pods = null; } } }
+  clear() { this.g.outposts.woods.taken = null; if (this.m) this.g.scene.remove(this.m); for (const d of this.drops) this.g.scene.remove(d.m, d.chute); this.drops = []; this.m = null; this.on = false; this.rope.visible = false; this.hang = 0; this.pull.set(0, 0, 0); this.state = 'none'; const h = this.g.heli; if (h) { h.sling = null; h.lift?.set(0, 0, 0); if (this.pods) { h.group.remove(...this.pods); this.pods = null; } } }
   // Puts a load at the nearest base, or hangs parcels under the Mustang's wings.
   load(id, dest, attached) {
     this.clear(); const g = this.g, h = g.heli; if (!canCarry(h.t, id)) id = 'none'; this.id = id; this.k = CARGO[id]; this.dest = dest; this.away = 0; if (id === 'none') return;
     if (h.fixed) { this.state = 'air'; this.parcels = 3; this.hang3(); return; }
+    this.landed = 0; if (this.k.hill) {                                    // logs wait beside a deck on a hillside, and always go to the sawmill
+      const W = g.outposts.woods, B = W.list[g.pick.spot] || W.list[0]; W.taken = B; W.update(h.pos); this.state = 'sling'; this.base = B; this.dest = g.outposts.mill; this.m = this.mesh(id); this.height = this.m.userData.h; this.yaw = B.rot; g.scene.add(this.m);
+      const [x, z] = W.world(B, LOAD_AT, 0); this.p.set(x, B.y, z); this.v.set(0, 0, 0); this.on = false; this.draw(); return;
+    }
     this.state = 'sling'; const B = g.bases.nearest(h.pos).pad; this.base = B; this.m = this.mesh(id); this.height = this.m.userData.h; this.yaw = B.rot; g.scene.add(this.m);
-    if (attached && h.onGround) a.copy(h.fwd).setY(0).normalize().multiplyScalar(id === 'cabin' ? 8.4 : 7.4).add(h.pos); else g.bases.world(B, 8, 7, a);
+    if (attached && h.onGround) a.copy(h.fwd).setY(0).normalize().multiplyScalar(h.t.ahead || (id === 'cabin' ? 8.4 : 7.4)).add(h.pos); else g.bases.world(B, 8, 7, a);
     this.p.set(a.x, 0, a.z); this.p.y = g.ground(a.x, a.z, B.y + 3); this.v.set(0, 0, 0); this.on = !!attached; this.draw();
   }
   hang3() { const h = this.g.heli; if (this.pods) h.group.remove(...this.pods); this.pods = [[-2.1, -.78, -.3], [2.1, -.78, -.3], [0, -.98, .3]].slice(0, this.parcels).map(p => { const m = this.mesh('parcel'); m.position.set(...p); h.group.add(m); return m; }); }
-  again() { const L = this.g.outposts.list.filter(o => o !== this.dest); this.dest = L[Math.floor(Math.random() * L.length)]; this.g.picked(this.dest); }
+  again() { if (this.k.hill) { const n = this.g.outposts.woods.list.length; this.g.pick.spot = (this.g.pick.spot + 1 + Math.floor(Math.random() * (n - 1))) % n; return; } const L = this.g.outposts.list.filter(o => o !== this.dest); this.dest = L[Math.floor(Math.random() * L.length)]; this.g.picked(this.dest); }
   // Space or the round button: let go of the load, or drop a parcel.
   act() {
     const g = this.g, h = g.heli; if (h.dead) return;
@@ -125,7 +140,9 @@ export class Cargo {
   }
   update(dt) {
     const g = this.g, h = g.heli; this.near = false; if (this.state === 'none' || !this.k?.kg) return; if (dt <= 0) return;
-    const D = this.dest, dd = Math.hypot(h.pos.x - D.x, h.pos.z - D.z); if (dd < 2200 && Math.random() < dt * 16) g.fx.emit(0, D.x + (D.r || PAD) * .79, D.y + .6, D.z - (D.r || PAD) * .42, 1.4, 5, .6, 5, .7, 5.5, .95, .42, .12, .5);           // orange smoke marks the place
+    if (!this.on && this.state === 'sling') { this.p.x = h.pos.x + wrapDelta(this.p.x - h.pos.x); this.p.z = h.pos.z + wrapDelta(this.p.z - h.pos.z); }
+    if (this.k.hill && !this.on && Math.random() < dt * 16) { const B = this.base; if (Math.hypot(h.pos.x - B.x, h.pos.z - B.z) < 2200) { const [x, z] = g.outposts.woods.world(B, -20, 6); g.fx.emit(0, x, g.terrain.height(x, z) + .6, z, 1.4, 5, .6, 5, .7, 5.5, .95, .42, .12, .5); } }
+    const D = this.dest, dd = Math.hypot(h.pos.x - D.x, h.pos.z - D.z); if ((!this.k.hill || this.on) && dd < 2200 && Math.random() < dt * 16) g.fx.emit(0, D.x + (D.r || PAD) * .79, D.y + .6, D.z - (D.r || PAD) * .42, 1.4, 5, .6, 5, .7, 5.5, .95, .42, .12, .5);           // orange smoke marks the place
     if (this.state === 'air') { this.air(dt); return; }
     if (h.dead) { this.on = false; this.rope.visible = false; h.sling = null; return; }
     // the load: gravity, air drag, the rope, the ground
@@ -147,6 +164,9 @@ export class Cargo {
     if (!this.on) {
       this.away = Math.max(0, this.away - dt); const x = H.x - p.x, z = H.z - p.z, y = H.y - p.y - this.height; this.near = Math.hypot(x, z) < 60;
       if (!this.away && Math.hypot(x, z) < 4.5 && y > 0 && y < ROPE + .5 && h.speed < 5 && !h.onGround) { this.on = true; g.snd.beep(700, .1); g.hud.say('LOAD HOOKED: CLIMB SLOWLY', LIME, 4); }
+      // landed on the deck: the loggers hook the bundle on
+      const deck = this.k.hill && !this.away && h.onGround && h.speed < .6 && Math.hypot(x, z) < 12.5 && g.outposts.woods.inside(this.base, h.pos.x, h.pos.z, 1) && Math.abs(p.y - this.base.y) < 1; this.landed = deck ? this.landed + dt : 0;
+      if (this.landed > 2) { this.landed = 0; this.on = true; g.snd.beep(700, .1); g.hud.say('THE LOGGERS HOOKED THE LOGS ON: CLIMB STRAIGHT UP', LIME, 5); }
     }
   }
   draw() {
@@ -174,7 +194,7 @@ export class Cargo {
       }
       return { title: `DROP A PARCEL AT ${D.name.toUpperCase()}`, text, pos, col, ring };
     }
-    if (!this.on) return { title: `PICK UP: ${k.name.toUpperCase()}`, text: this.near ? 'Hover just above it to hook on' : `${num(k.kg)} kg, waiting at ${this.base.name}`, pos: new THREE.Vector3(this.p.x, this.p.y + this.height + 2, this.p.z), col: AMBER, low: this.near ? `Hook ${Math.max(0, Math.round((h.pos.y - 1.65 - this.p.y - this.height) * 3.281))} ft above the load` : '' };
+    if (!this.on) return { title: `PICK UP: ${k.name.toUpperCase()}`, text: this.near ? (k.hill ? (this.landed ? 'The loggers are hooking it on' : 'Land on the deck, or hover just above the logs') : 'Hover just above it to hook on') : `${num(k.kg)} kg, waiting at ${this.base.name}`, pos: new THREE.Vector3(this.p.x, this.p.y + this.height + 2, this.p.z), col: AMBER, low: this.near && k.hill && h.onGround ? (this.landed ? 'The loggers are hooking it on' : 'Land closer to the middle of the deck') : this.near ? `Hook ${Math.max(0, Math.round((h.pos.y - 1.65 - this.p.y - this.height) * 3.281))} ft above the load` : '' };
     const y = g.ground(this.p.x, this.p.z, this.p.y + 1), at = dd < 260 ? D.y : y, up = Math.round((this.p.y - at) * 3.281);
     return { title: `${k.name.toUpperCase()} TO ${D.name.toUpperCase()}`, text: dd < 260 ? 'Lower the load onto the platform' : `${num(k.kg)} kg, platform at ${num(Math.round(D.y * 3.281))} ft`, pos, col: AMBER, low: dd < 260 ? `Load ${Math.abs(up)} ft ${up < 0 ? 'below' : 'above'} the platform` : h.agl < 40 ? `Load ${up} ft above the ground` : '', ring: !this.ground && this.p.y - y < 60 ? new THREE.Vector3(this.p.x, y, this.p.z) : null, size: 3 };
   }
