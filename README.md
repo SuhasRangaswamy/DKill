@@ -13,7 +13,7 @@ An open-world flying game that runs in the browser, with three helicopters, a P-
 - [Controls](#controls)
 - [Cockpit view](#cockpit-view)
 - [Phones and tablets](#phones-and-tablets)
-- [Flying in advanced mode](#flying-in-advanced-mode)
+- [Flying the helicopters](#flying-the-helicopters)
 - [Flying the planes](#flying-the-planes)
 - [Game details](#game-details)
 - [Troubleshooting](#troubleshooting)
@@ -44,7 +44,7 @@ Opening `index.html` directly does not work: browsers block JavaScript modules l
 1. New to the game? Choose **Flight school**, an aircraft and a course. Lessons appear only there.
    Otherwise choose **Campaign** and a mission, or **Free flight**. Then choose an aircraft, and in free flight a cargo, and press **Take off**.
    You start in **Beginner** mode; change it under **Controls** in the start or pause menu.
-2. Take off. In beginner mode, hold `R` in a helicopter or `W` in a plane.
+2. Take off. In beginner mode, hold `W`, in helicopters and planes.
 3. Follow the text at the top of the screen. It says what to do next, and a diamond or an arrow shows where.
 
 ## Campaign
@@ -100,7 +100,7 @@ platform and orange smoke. **Cargo** in the pause menu changes both at any time.
 
 **On the water.** Four of the places stand in the lakes: a supply ship, a jack-up rig, a drilling rig and a group of linked platforms. Each has a helideck.
 The rest is solid, so keep clear of the cranes, masts and legs. The way in from the nearest base is the open side. Fly in slowly, stop above the deck and come straight
-down; in beginner mode the helicopter climbs over the masts by itself when it moves faster than a walk. They are there in the campaign too.
+down; a beginner's aeroplane climbs over the masts by itself, a helicopter does not. They are there in the campaign too.
 Parcels from the Mustang float, so one that lands in the water close by still counts.
 
 **Helicopters** carry the load on a rope:
@@ -137,20 +137,21 @@ Settings → Accessibility → Keyboard.
 
 ### Helicopters: beginner
 
-The helicopter hovers and levels itself, and climbs over terrain, trees and buildings in its path.
+The same controls and flight as in advanced mode, except that the pedals work by themselves: they cancel the rotor torque, keep the nose straight in the
+hover and bring it round when you bank. The engine is already running. Nothing avoids the ground for you.
 
 | Input | Action |
 |---|---|
-| `W` / `S` | Forward / back. Keep holding `W` for full speed |
-| `A` / `D` or `←` / `→` | Turn left / right |
-| `R` / `F` or `↑` / `↓` | Up / down |
-| `Q` / `E` | Slide left / right |
+| `W` / `S` | Collective up / down (stays where you leave it) |
+| `↑` / `↓` | Cyclic forward / back |
+| `←` / `→` | Bank, which also turns, even in the hover |
+| `I` | Engine on / off |
 
-The sight follows the nearest target ahead, so turn roughly towards it and fire.
+The guns follow the nearest target ahead, so turn roughly towards it and fire.
 
 ### Helicopters: advanced
 
-Nothing flies itself. Drones are worth 1.5 times the points.
+You work the pedals too. Drones are worth 1.5 times the points.
 
 | Input | Action |
 |---|---|
@@ -177,10 +178,8 @@ In beginner mode, the nose settles on the target ahead while you fire and are no
 
 | Input | Beginner | Advanced |
 |---|---|---|
-| Left stick | Move | Collective and pedals |
-| Right stick | Aim and turn | Cyclic |
-| A / B | Up / down | |
-| Left bumper | Full speed | |
+| Left stick | Collective | Collective and pedals |
+| Right stick | Cyclic | Cyclic |
 | Right / left trigger | Gun / missile | Gun / missile |
 
 ## Cockpit view
@@ -219,10 +218,10 @@ The layout adapts to the screen, from small phones to tablets, and stays clear o
 
 | Control | Beginner | Advanced |
 |---|---|---|
-| Throttle slider (left edge) | Helicopter: climb / descend, springs back to hover. Mustang: fast / slow, stays where you leave it | Throttle (collective), 0 to 100 %. It stays where you leave it |
-| Yaw slider (right side, next to FIRE, or above the on-screen stick) | Torque pedals; steers the Mustang on the ground | Same |
-| Tilt top of phone away / back | Fly forward / back | Cyclic forward / back |
-| Tilt left / right | Turn | Bank (turns the helicopter in forward flight) |
+| Throttle slider (left edge) | Helicopter: collective, 0 to 100 %. Planes: fast / slow. It stays where you leave it | Throttle (collective), 0 to 100 %. It stays where you leave it |
+| Yaw slider (right side, next to FIRE, or above the on-screen stick) | Hidden in helicopters, where the pedals are automatic; steers planes on the ground | Torque pedals; steers planes on the ground |
+| Tilt top of phone away / back | Cyclic forward / back | Same |
+| Tilt left / right | Bank, which turns the helicopter | Same |
 | **FIRE** / **MISSILE** | Gun / missile | Gun / missile |
 | **RELEASE** or **DROP** (free flight) | Let go of the load, or drop a parcel | Same |
 | Buttons at the top right | Set the current tilt as level (crosshair), cockpit view (eye), pause | Same |
@@ -232,15 +231,17 @@ The layout adapts to the screen, from small phones to tablets, and stays clear o
 In the Mustang, slide the throttle up to take off and fly fast, and tilt to turn, climb and dive. In beginner mode, slide the
 throttle down near a runway to land and brake. Gear and flaps move by themselves in both modes, and there is no missile button.
 
-- **The yaw slider switches off in forward flight** (above about 25 knots), so the nose stays steady while you shoot. Turn by tilting.
+- **In advanced mode the yaw slider switches off in forward flight** (above about 25 knots), so the nose stays steady while you shoot. Turn by tilting.
 - To help with aiming, the sight follows the nearest target ahead and the gun leads it.
-- In advanced mode on a phone, a stabiliser holds the attitude you tilt to and damps drift in the hover. With a keyboard and
-  mouse, advanced mode has no such help.
+- In a helicopter on a phone, a stabiliser holds the attitude you tilt to and damps drift in the hover. With a keyboard and
+  mouse there is no such help.
 - No motion sensor, or you prefer not to tilt? Choose **Controls → On-screen stick** in the start or pause menu. It takes over from tilting; the sliders stay.
 - Motion sensors only work over HTTPS (such as GitHub Pages) or on `localhost`. A computer's address on your Wi-Fi
   (`http://192.168...`) will not give tilt control.
 
-## Flying in advanced mode
+## Flying the helicopters
+
+This holds for both modes. In beginner mode the engine already runs and you can skip everything about pedals.
 
 The advanced course in **Flight school** teaches these steps and checks each one. If you crash, take off again and the lesson goes on where it stopped.
 
@@ -312,9 +313,9 @@ One road network joins all six bases, with six bridges and seven tunnels. The mi
 and dashed amber are tunnels.
 
 - **Tunnels** are 36 m wide, 25 m high and up to about 1,200 m long, with room for every aircraft. The Mustang's wings span 11 m.
-- **Flying through, beginner mode:** aim at an entrance. When you see **TUNNEL AHEAD**, the aircraft holds the centre line and you control
+- **Flying through, beginner planes:** aim at an entrance. When you see **TUNNEL AHEAD**, the aircraft holds the centre line and you control
   the speed. To skip the tunnel, turn away before the entrance. Touching a wall costs airframe and pushes you back.
-- **Flying through, advanced mode:** there is no help, and touching a wall destroys the aircraft.
+- **Flying through, helicopters and advanced planes:** you steer all the way yourself. In advanced mode, touching a wall destroys the aircraft.
 - **Bridges:** four of the six are high enough to fly under, but hitting the deck, a pier or a tower destroys the aircraft in
   either mode. Helicopters can land on the deck. The cables are only for show.
 
@@ -349,7 +350,7 @@ and dashed amber are tunnels.
 | `manifest.webmanifest` | Lets phones install the game and run it full screen |
 | `serve.py` | Local web server |
 | `src/main.js` | Game loop, weapons, swarms, camera, flight school |
-| `src/heli.js`, `src/input.js` | Flight model, beginner autopilot, controls |
+| `src/heli.js`, `src/input.js` | Flight model, automatic pedals, controls |
 | `src/plane.js` | Flight model of the Mustang and the A-10, beginner instructor and automatic landing |
 | `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sliders and tilt sensor |
 | `src/missions.js` | The campaign: the list of missions, their tasks, and where they take place |

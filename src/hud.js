@@ -19,7 +19,7 @@ export class Hud {
   project(p, cam) { v.copy(p).project(cam); const behind = v.z > 1; return { x: (v.x * .5 + .5) * this.w, y: (-v.y * .5 + .5) * this.h, behind }; }
 
   draw(game) {
-    const g = this.g, H = game.heli, fx = H.fixed, W2 = this.w / 2, H2 = this.h / 2, w = this.w, h = this.h, adv = game.mode === 'advanced', cam = game.camera, T = game.input.touch, S = T ? clamp(Math.min(w / 1100, h / 560), .62, 1.1) : clamp(Math.min(w / 1280, h / 720), .72, 1.25);
+    const g = this.g, H = game.heli, fx = H.fixed, W2 = this.w / 2, H2 = this.h / 2, w = this.w, h = this.h, adv = game.byHand, cam = game.camera, T = game.input.touch, S = T ? clamp(Math.min(w / 1100, h / 560), .62, 1.1) : clamp(Math.min(w / 1280, h / 720), .72, 1.25);
     g.setTransform(this.s, 0, 0, this.s, 0, 0); g.clearRect(0, 0, w, h); if (!game.playing) return; const free = !game.armed, goal = game.goal(); this.goal = goal;
     const near = game.bases.nearest(H.pos), roomy = !T || h >= 600;
     if (roomy) {                                                        // compass; a small phone has the minimap and the arrows instead
@@ -102,7 +102,7 @@ export class Hud {
     put(String(kt), 'kt', y + 12 * u, (H.fixed ? H.stall > .2 || !H.onGround && H.speed < 50 : H.speed > 78) ? R : W); put(String(alt), 'ft', y + 34 * u, H.vel.y < -6 && H.agl < 60 ? R : W);
     this.bar(tx, y + 50 * u, 76 * u, 6 * u, hp, hp > .5 ? G : hp > .25 ? A : R);
     if (!game.free) for (let i = 0; i < 3; i++) { g.fillStyle = i < game.lives ? W : 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(tx + 4 * u + i * 13 * u, y + 66 * u, 3.6 * u, 0, 7); g.fill(); }
-    const note = !H.fixed && game.mode === 'advanced' && H.rpm < .97 ? 'ROTOR ' + Math.round(H.rpm * 100) + '%' : H.fixed && !H.onGround && H.gearPos > .01 ? 'GEAR' : ''; if (note) this.text(note, tx + 44 * u, y + 66 * u, A, Math.max(10, 11 * u));
+    const note = !H.fixed && H.rpm < .97 ? 'ROTOR ' + Math.round(H.rpm * 100) + '%' : H.fixed && !H.onGround && H.gearPos > .01 ? 'GEAR' : ''; if (note) this.text(note, tx + 44 * u, y + 66 * u, A, Math.max(10, 11 * u));
     if (game.armed) this.text(String(game.score).padStart(6, '0'), this.w - this.edge.r, y + Math.max(38, 42 * u) + 7 + 8 * u, W, Math.max(13, 16 * u), 'right', 700);
   }
   // Which way to the swarm, and to a base when one is needed: a marker in view, otherwise an arrow.

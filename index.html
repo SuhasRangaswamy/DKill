@@ -95,15 +95,15 @@
   <h1>Controls</h1>
   <h2>Flying mode</h2>
   <div class="cards">
-    <button data-set="mode:beginner"><b>Beginner</b><span>Point and fly. Levels itself and avoids terrain.</span></button>
+    <button data-set="mode:beginner"><b>Beginner</b><span>Helicopters: real controls, automatic pedals. Planes: point and fly.</span></button>
     <button data-set="mode:advanced"><b>Advanced</b><span>Real controls. Nothing flies itself. Score × 1.5.</span></button>
   </div>
   <div data-input="touch"><h2>Motion sensor</h2><div class="row"><button data-set="tilt:on">Tilt to fly</button><button data-set="tilt:off">On-screen stick</button></div></div>
   <div data-input="desk"><h2>Mouse</h2><div class="row"><button data-set="mouse:free">Free pointer</button><button data-set="mouse:capture">Captured</button></div></div>
   <h2>How to fly the <span data-now="heli"></span></h2>
-  <div class="keys" data-keys="beginner" data-input="desk" data-craft="heli"><p><kbd>W</kbd><kbd>S</kbd> forward, back. Keep holding W for full speed</p><p><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> turn</p><p><kbd>R</kbd><kbd>F</kbd> or <kbd>↑</kbd><kbd>↓</kbd> up, down</p><p><kbd>Q</kbd><kbd>E</kbd> slide sideways</p><p>The sight follows the nearest target ahead</p></div>
+  <div class="keys" data-keys="beginner" data-input="desk" data-craft="heli"><p><kbd>W</kbd><kbd>S</kbd> collective up, down. It stays where you leave it</p><p><kbd>↑</kbd><kbd>↓</kbd> cyclic forward, back</p><p><kbd>←</kbd><kbd>→</kbd> bank, which also turns</p><p>The pedals are automatic</p><p><kbd>I</kbd> engine on, off</p></div>
   <div class="keys" data-keys="advanced" data-input="desk" data-craft="heli"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> collective up, down</p><p><kbd>Arrows</kbd> cyclic</p><p><kbd>A</kbd><kbd>D</kbd> pedals left, right</p></div>
-  <div class="keys" data-keys="beginner" data-input="touch" data-craft="heli"><p>Throttle slider: up, down</p><p>Yaw slider: turn on the spot</p><p>Tilt the phone: forward, back and turn</p><p>Drag on the empty screen: look around</p><p>Yaw switches off in forward flight</p><p>The sight follows the nearest target ahead</p></div>
+  <div class="keys" data-keys="beginner" data-input="touch" data-craft="heli"><p>Throttle slider: stays where you leave it</p><p>Tilt the phone: cyclic (forward, back, bank). Bank to turn</p><p>The pedals are automatic, so there is no yaw slider</p><p>Drag on the empty screen: look around</p></div>
   <div class="keys" data-keys="advanced" data-input="touch" data-craft="heli"><p>Throttle slider: stays where you leave it</p><p>Yaw slider: torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Drag on the empty screen: look around</p><p>Yaw switches off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
   <div class="keys" data-keys="beginner" data-input="desk" data-craft="plane"><p><kbd>W</kbd> take off, fly fast. Keep holding for full power</p><p><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> turn</p><p><kbd>R</kbd><kbd>F</kbd> or <kbd>↑</kbd><kbd>↓</kbd> climb, dive</p><p><kbd>S</kbd> slow down; near a runway it lands itself</p></div>
   <div class="keys" data-keys="advanced" data-input="desk" data-craft="plane"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> throttle</p><p><kbd>Arrows</kbd> stick: <kbd>↓</kbd> raises the nose</p><p><kbd>A</kbd><kbd>D</kbd> rudder</p><p><kbd>G</kbd> gear, <kbd>R</kbd> flaps, <kbd>B</kbd> brakes</p></div>

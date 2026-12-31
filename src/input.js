@@ -15,13 +15,7 @@ export class Input {
   clear() { this.k.clear(); this.msl = false; this.mx = this.my = 0; this.turn = this.run = 0; this.touch?.release(); }
   // Phones: in forward flight the torque pedals do nothing, so the nose stays steady for shooting.
   forwardFlight(h) { const f = -(h.vel.x * Math.sin(h.yaw) + h.vel.z * Math.cos(h.yaw)); this.ff = this.touch ? smoothstep(9, 14, f) : 0; return this.ff; }
-  touchBeginner(aim, dt, h) {
-    const T = this.touch; T.setThrottleMode('spring'); const at = T.attitude(), ped = T.pedals() * (1 - this.forwardFlight(h));
-    aim.yaw -= at.right * 1.25 * dt + ped * 1.3 * dt;
-    this.shown = { pitch: at.fwd, roll: at.right, yaw: ped };
-    return { fwd: at.fwd * (at.fwd > 0 ? 62 : 20), side: 0, climb: T.throttle() * 13, yaw: aim.yaw };
-  }
-  // Advanced on a phone: tilt asks for an attitude and a stabiliser holds it, as a raw rate stick is unflyable by tilting.
+  // Helicopters on a phone: tilt asks for an attitude and a stabiliser holds it, as a raw rate stick is unflyable by tilting.
   touchAdvanced(dt, h) {
     const T = this.touch, at = T.attitude(), ff = this.forwardFlight(h);
     this.coll = T.lever(this.coll);
@@ -69,14 +63,8 @@ export class Input {
   ax(p, n) { return (this.k.has(p) ? 1 : 0) - (this.k.has(n) ? 1 : 0); }
   pad() { const g = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected); if (!g) return null; const z = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, b = i => g.buttons[i]?.value || 0; return { lx: z(g.axes[0]), ly: z(g.axes[1]), rx: z(g.axes[2] || 0), ry: z(g.axes[3] || 0), lt: b(6), rt: b(7), lb: b(4), rb: b(5), a: b(0), b: b(1) }; }
 
-  beginner(aim, dt, h) {
-    if (this.touch) return this.touchBeginner(aim, dt, h);
-    const g = this.pad(), turn = this.steer(dt), go = this.ax('KeyW', 'KeyS'); this.run = go > 0 ? this.run + dt : 0;
-    aim.yaw -= turn * 1.3 * dt + (g ? g.rx * 2 * dt : 0); if (g) aim.pitch = clamp(aim.pitch - g.ry * 1.4 * dt, -1.1, .75);
-    const s = g && g.lb > .5 ? 78 : lerp(46, 78, smoothstep(1.5, 4, this.run));      // keep holding W for full speed
-    this.shown = { pitch: go, roll: this.ax('KeyE', 'KeyQ'), yaw: turn };
-    return { fwd: clamp(go - (g ? g.ly : 0), -1, 1) * (go < 0 ? 26 : s), side: clamp(this.ax('KeyE', 'KeyQ') + (g ? g.lx : 0), -1, 1) * 24, climb: clamp(this.rise() + (g ? g.a - g.b : 0), -1, 1) * 13, yaw: aim.yaw };
-  }
+  // Beginner helicopters have the advanced controls, but the pedals work by themselves (see autoYaw in heli.js).
+  beginner(dt, h) { const c = this.advanced(dt, h); this.ped = 0; this.ff = this.touch ? 1 : 0; return { ...c, yaw: 0, coordinate: 0, autoYaw: true }; }
   steer(dt) { return this.turn = damp(this.turn, clamp(this.ax('KeyD', 'KeyA') + this.ax('ArrowRight', 'ArrowLeft'), -1, 1), 7, dt); }
   rise() { return clamp(this.ax('KeyR', 'KeyF') + this.ax('ArrowUp', 'ArrowDown'), -1, 1); }
   advanced(dt, h) {
