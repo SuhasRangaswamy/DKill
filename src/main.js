@@ -58,7 +58,7 @@ class Game {
     this.input.capture = load('mouse', 'free') === 'capture'; const sl = $('sens'), feel = v => { v = clamp(Math.round(+v / 10) * 10 || 100, 50, 150); this.input.sens = v / 100; sl.value = v; sl.style.setProperty('--at', v - 50 + '%'); $('sensnow').textContent = v + '%' + (v === 100 ? ' (normal)' : ''); return v; }; feel(load('sens', 100)); sl.oninput = () => save('sens', feel(sl.value)); $('pausebtn').onclick = e => { e.currentTarget.blur(); this.pause(); };
     this.cabin = new Cockpit(); if (isTouch) this.setupTouch();
     this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); let rt = 0; addEventListener('resize', () => { if (!isTouch) { this.resize(); return; } clearTimeout(rt); rt = setTimeout(() => this.resize(), 200); });          // a phone's browser bars slide in and out in many small steps
-     this.fillMenus(); this.wireMenu();
+     this.fillMenus(); this.wireMenu(); this.setupFull();
     console.info('DKill start-up (ms): ' + JSON.stringify(this.marks)); status('Ready', 1); if (this.lost) return; $('load').hidden = true; if (!resume(this)) this.show('menu'); this.last = performance.now(); r.setAnimationLoop(() => this.frame());
   }
   makeMap() {                                 // shaded relief for the minimap
@@ -116,7 +116,7 @@ class Game {
     this.hud.say(fx && beg ? (tc ? 'Slide the throttle up to take off.' : 'Hold W to take off. Turn with A and D, climb and dive with R and F.') : beg ? (tc ? 'Slide the throttle up past the middle to lift off.' : 'Raise the collective with W to lift off. Fly with the arrow keys.' + (free ? '' : ' SPACE fires the gun, SHIFT a missile.')) : tc ? 'Tap START ENGINE, then add throttle.' : 'Cold start: press I for the engine, then raise the ' + (fx ? 'throttle' : 'collective') + ' with W.', '#ffc24b', 7);
   }
   play() { this.note(''); this.state = 'play'; this.autoReset(); this.playing = true; this.input.active = true; this.input.clear(); this.input.once.clear(); $('over').hidden = true; this.show(null); this.input.lock(); if (this.input.touch) this.goMobile(); this.snd.start(); this.snd.mute(false); this.canvas.focus(); }
-  pause() { if (this.state !== 'play') return; this.state = 'pause'; $('pausebtn').hidden = true; this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); this.touchUi(); this.show('pause'); }
+  pause() { if (this.state !== 'play') return; this.state = 'pause'; this.pauseButton(); this.input.active = false; this.input.clear(); document.exitPointerLock?.(); this.snd.mute(true); this.syncMenu(); this.touchUi(); this.show('pause'); }
   // Menu pages. Controls and Graphics are shared: "Back" returns to the menu they were opened from.
   show(page, from) {
     document.querySelectorAll('.side').forEach(e => { e.hidden = e.id !== page; }); this.trail = from || []; if (!page) return; if (page === 'hangar') this.suit(); this.syncMenu();
@@ -274,11 +274,22 @@ class Game {
   goMobile() {
     const T = this.input.touch; if (T.useTilt) T.enable();
     const el = document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    if (!document.fullscreenElement && el.requestFullscreen && load('full', 'on') === 'on') this.goFull();
+  }
+  // Full screen on or off. Where the browser allows it, Esc still pauses the game and holding Esc leaves full screen.
+  goFull() { return document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { if (isTouch) return screen.orientation?.lock?.('landscape'); return navigator.keyboard?.lock?.(['Escape']); }).catch(() => {}); }
+  setupFull() {
+    const b = $('fullbtn'); b.hidden = !document.documentElement.requestFullscreen || document.fullscreenEnabled === false; let asked = false;
+    b.onclick = () => { b.blur(); if (this.state === 'play') this.canvas.focus(); const on = !document.fullscreenElement; save('full', on ? 'on' : 'off'); if (on) this.goFull(); else { asked = true; document.exitFullscreen().catch(() => { asked = false; }); } };
+    document.addEventListener('fullscreenchange', () => {
+      const on = !!document.fullscreenElement, t = on ? 'Exit full screen' : 'Full screen'; b.classList.toggle('on', on); b.title = t; b.setAttribute('aria-label', t); b.querySelector('span').textContent = t;
+      if (!on) { navigator.keyboard?.unlock?.(); if (!asked && !isTouch) this.pause(); asked = false; }       // left with Esc: the player wanted out, so pause as Esc always does
+    });
   }
   pauseButton() {                      // desktop; phones have their own in the touch controls
     const b = $('pausebtn'); b.hidden = this.state !== 'play' || !!this.input.touch;
     if (!b.hidden) b.style.left = 30 + 168 * clamp(Math.min(innerWidth / 1280, innerHeight / 720), .72, 1.25) + 'px';     // beside the minimap
+    const f = $('fullbtn'), fly = this.state === 'play'; f.classList.toggle('fly', fly); f.classList.toggle('low', !fly && this.state !== 'menu'); if (fly && !b.hidden) f.style.left = parseFloat(b.style.left) + (this.pauseW ||= b.offsetWidth) + 8 + 'px'; else f.style.left = ''; f.style.visibility = fly && this.input.touch ? 'hidden' : '';
   }
   touchUi() {
     const T = this.input.touch; if (!T) return; const play = this.state === 'play'; $('touch').hidden = !play; document.body.classList.toggle('playing', play);

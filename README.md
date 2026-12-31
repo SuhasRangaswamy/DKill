@@ -50,6 +50,7 @@ Open <http://localhost:8123>. The first start builds the world, which takes abou
 - **Beginner** mode works a helicopter's pedals for you, and an instructor helps in the planes. Change it under **Controls**.
 - **Too twitchy or too slow?** Move the slider under **Controls → Steering sensitivity**.
 - **Phone:** hold it sideways, tilt to fly and use the throttle slider. Prefer not to tilt? Choose **Controls → On-screen stick**.
+- **Full screen:** use the button at the top of the screen. `Esc` still pauses in Chrome and Edge; hold it to leave full screen.
 - **iPhone full screen:** tap **Share → Add to Home Screen** and open the game from there.
 
 ## Aircraft
