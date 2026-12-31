@@ -81,6 +81,8 @@ Choose a load and a place under **Free flight → Cargo**. Orange smoke marks th
 
 ## For developers
 
+**Development time:** about 5½ hours of work by Claude Code, spread over three days (29 to 31 December 2026). Time between requests is not counted.
+
 Plain JavaScript modules and three.js, with no build step. The game code is in `src/` and starts in `src/main.js`. After changing `src/worldgen.worker.js` or `src/roadplan.js`, raise `VERSION` in the former, or browsers keep the old world.
 
 Blender sources and rebuild commands: [assets/src](assets/src/README.md). Sources and licences: [assets/CREDITS.md](assets/CREDITS.md).
