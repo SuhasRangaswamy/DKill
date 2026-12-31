@@ -23,7 +23,7 @@ const R = '#ff5a45', G = '#8dffb0', A = '#ffc24b', AREA = 650;
 export function openGround(game, from, [lo, hi], ground, rnd, away = []) {
   const T = game.terrain, p = new THREE.Vector3(); let best = null, bs = 1e9;
   for (let k = 0; k < 700; k++) {
-    const a = rnd() * 6.283, d = lo + rnd() * (hi - lo), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d, h = T.height(x, z); if (h > (ground ? 620 : 900) || game.bases.nearest({ x, z }).dist < 1100 || away.some(o => Math.hypot(o.x - x, o.z - z) < 1200) || ground && h < WATER + 4) continue;
+    const a = rnd() * 6.283, d = lo + rnd() * (hi - lo), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d, h = T.height(x, z); if (h > (ground ? 620 : 900) || game.bases.nearest({ x, z }).dist < 1100 || game.sea.near(x, z, 250) || away.some(o => Math.hypot(o.x - x, o.z - z) < 1200) || ground && h < WATER + 4) continue;
     let s = 0; if (ground) for (let i = 0; i < 9; i++) { const u = x + (i % 3 - 1) * 60, v = z + (Math.floor(i / 3) - 1) * 60; s += Math.max(0, flat(T, u, v) - .08) * 6 + T.attrAt(u, v, 2) / 255 + (T.height(u, v) < WATER + 3 ? 2 : 0); }
     if (s < bs) { bs = s; best = p.set(x, Math.max(h, WATER), z).clone(); } if (bs < .15) break;
   }

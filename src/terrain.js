@@ -43,6 +43,7 @@ export class Terrain {
   }
   // With a height y the answer knows about tunnels: something inside one stands on the road, not on the mountain.
   surface(x, z, y) { if (y !== undefined && this.roads) { const q = this.roads.bore(x, z, y); if (q) return q.y; } return Math.max(WATER, this.height(x, z)); }
+  over(x, z) { return Math.max(this.surface(x, z), this.sea ? this.sea.top(x, z) : 0); }      // with the rigs on the lakes
   attrAt(x, z, k) { return this.attr[((Math.round(z / CELL) & M) * N + (Math.round(x / CELL) & M)) * 4 + k]; }
   normal(x, z, out) {
     return out.set(this.height(x - 6, z) - this.height(x + 6, z), 12, this.height(x, z - 6) - this.height(x, z + 6)).normalize();

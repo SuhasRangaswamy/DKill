@@ -163,7 +163,7 @@ export class Drone {
     want.normalize(); for (const o of game.drones) if (o !== this) { const x = this.pos.x - o.pos.x, y = this.pos.y - o.pos.y, z = this.pos.z - o.pos.z, q = Math.hypot(x, y, z), m = (k.r + o.k.r) * 4; if (q < m && q > .01) { const f = (m - q) / m / q * 1.6; want.x += x * f; want.y += y * f; want.z += z * f; } }
     // heading and climb are steered separately, each no faster than the wing can pull
     const yaw = Math.atan2(dir.x, dir.z), flat = Math.hypot(want.x, want.z); let turn = Math.atan2(want.x, want.z) - yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); let climb = Math.atan2(want.y, flat);
-    const need = a => { let m = -9; for (const t of [.12, .25, .5, 1, 1.7, 2.5, 3.5, 4.8, 6.5]) { const d = sp * t, y = yaw + a + (a ? 0 : clamp((this.rate || 0) * t * .5, -.8, .8)); m = Math.max(m, Math.atan2(T.surface(this.pos.x + Math.sin(y) * d, this.pos.z + Math.cos(y) * d) + 32 - this.pos.y, d)); } return m; };
+    const need = a => { let m = -9; for (const t of [.12, .25, .5, 1, 1.7, 2.5, 3.5, 4.8, 6.5]) { const d = sp * t, y = yaw + a + (a ? 0 : clamp((this.rate || 0) * t * .5, -.8, .8)); m = Math.max(m, Math.atan2(T.over(this.pos.x + Math.sin(y) * d, this.pos.z + Math.cos(y) * d) + 32 - this.pos.y, d)); } return m; };
     const n = need(0); if (n > .26) { let best = n - .04; for (const a of [.5, -.5, 1.1, -1.1, 1.8, -1.8]) { const q = need(a) + Math.abs(a - turn) * .03; if (q < best) { best = q; turn = a; } } }      // too steep to climb over: turn to the lowest way out
     climb = clamp(Math.max(climb, n + .05), -.6, 1.1);
     const rate = clamp(turn * 1.8, -.85, .85); this.rate = damp(this.rate || 0, rate, 3, dt); const p0 = Math.asin(clamp(dir.y, -1, 1)), p1 = p0 + clamp((climb - p0) * 3, -.7, 1.3) * dt, y1 = yaw + this.rate * dt;
@@ -194,7 +194,7 @@ export class Drone {
     want.normalize().multiplyScalar(sp);
     // stay clear of terrain and of each other
     const clear = this.kind === 'kamikaze' && dist < 260 ? 5 : this.kind === 'carrier' ? 55 : 24, T = game.terrain;
-    const g = Math.max(T.surface(this.pos.x, this.pos.z), T.surface(this.pos.x + this.vel.x * 1.4, this.pos.z + this.vel.z * 1.4), T.surface(this.pos.x + this.vel.x * 2.8, this.pos.z + this.vel.z * 2.8) - 8);
+    const g = Math.max(T.over(this.pos.x, this.pos.z), T.over(this.pos.x + this.vel.x * 1.4, this.pos.z + this.vel.z * 1.4), T.over(this.pos.x + this.vel.x * 2.8, this.pos.z + this.vel.z * 2.8) - 8);
     const low = g + clear - this.pos.y; if (low > 0) want.y = Math.max(want.y, Math.min(32, low * 1.3));
     for (const o of game.drones) if (o !== this) { d3.subVectors(this.pos, o.pos); const q = d3.length(), m = (k.r + o.k.r) * 2.6; if (q < m && q > .01) want.addScaledVector(d3, (m - q) / q * 1.5); }
     const dv = want.sub(this.vel), L = dv.length(), A = k.acc * dt; if (L > A) dv.multiplyScalar(A / L); this.vel.add(dv); this.pos.addScaledVector(this.vel, dt);

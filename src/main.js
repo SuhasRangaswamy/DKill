@@ -21,6 +21,7 @@ import { Tank } from './tanks.js';
 import { Range } from './targets.js';
 import { lost, resume, unload, shrink } from './recover.js';
 import { Outposts, Cargo, CARGO, canCarry } from './cargo.js';
+import { Offshore } from './offshore.js';
 import { Touch, isTouch, zoomed, noZoom } from './touch.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rr = a => (Math.random() - .5) * 2 * a;
@@ -49,7 +50,7 @@ class Game {
     status('Weathering rock and snow', .86); await breathe();
     U.uNoise3D.value = makeCloudNoise(r); r.getContext().finish(); this.marks.noise = Math.round(performance.now()); const Q = QUAL[this.quality], ground = makeGroundMaterials(r, Q.tex); r.getContext().finish(); this.marks.ground = Math.round(performance.now());
     const s = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 1, 45000);
-    this.terrain = new Terrain(r, s, data, ground); this.bases = new Bases(s, data.pads); this.roads = new Roads(s, data, this.terrain); this.outposts = new Outposts(s, this.terrain, this.bases, this.roads); this.cargo = new Cargo(this);
+    this.terrain = new Terrain(r, s, data, ground); this.bases = new Bases(s, data.pads); this.roads = new Roads(s, data, this.terrain); this.outposts = new Outposts(s, this.terrain, this.bases, this.roads); this.cargo = new Cargo(this); this.sea = this.terrain.sea = new Offshore(s, this.terrain, this.bases, this.roads, L, isTouch); this.outposts.join(this.sea); this.sea.loaded = () => { this.once = 8; };
     status('Planting forests', .92); await breathe(); this.forest = new Forest(r, s, this.terrain);
     status('Filling the sky', .95); await breathe(); this.atmo = new Atmosphere(r); this.fx = new Particles();
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.camera.near = 10; sun.shadow.camera.far = 1200; sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; s.add(sun, sun.target);
@@ -82,9 +83,9 @@ class Game {
   resize() { if (zoomed() || this.hold || this.lost) return; const q = this.qual, dpr = devicePixelRatio || 1, d = q.px * Math.min(dpr, isTouch || q.px >= 1 ? 2 : 1.25), w = Math.max(320, Math.round(innerWidth * d * this.res)), h = Math.max(200, Math.round(innerHeight * d * this.res)), key = [w, h, q.msaa, innerWidth, innerHeight].join(); if (key === this.sized) return; this.sized = key; this.once = 8; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.atmo.setSize(w, h, q.msaa); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.hud.resize(); $('pixels').textContent = `Drawing ${w} × ${h} for a ${Math.round(innerWidth * dpr)} × ${Math.round(innerHeight * dpr)} window.`; }
 
   // Solid ground below a point. In a tunnel or under a bridge the answer depends on the height, by default the aircraft's.
-  ground = (x, z, y = this.heli.pos.y) => { const q = this.roads.bore(x, z, y, 40); return q ? q.y + .06 : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.outposts.deck(x, z), this.roads.deck(x, z, y)); };
+  ground = (x, z, y = this.heli.pos.y) => { const q = this.roads.bore(x, z, y, 40); return q ? q.y + .06 : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.outposts.deck(x, z, y), this.roads.deck(x, z, y)); };
   // What beginner mode must stay above when moving: ground, tree tops, base buildings.
-  floor = (x, z) => { const p = this.heli.pos, g = Math.max(this.range ? this.range.top(x, z) : -1e9, this.roads.bore(p.x, p.z, p.y) ? this.ground(x, z) : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.outposts.deck(x, z)), this.roads.roof(x, z, p.y)), b = this.bases.nearest({ x, z }); return g + this.cargo.hang + (b.dist < 70 ? 24 : Math.max(this.terrain.attrAt(x, z, 2), this.terrain.attrAt(x + 9, z, 2), this.terrain.attrAt(x - 9, z, 2), this.terrain.attrAt(x, z + 9, 2), this.terrain.attrAt(x, z - 9, 2)) > 20 ? 25 : 9); };
+  floor = (x, z) => { const p = this.heli.pos, g = Math.max(this.range ? this.range.top(x, z) : -1e9, this.sea.top(x, z), this.roads.bore(p.x, p.z, p.y) ? this.ground(x, z) : Math.max(this.terrain.surface(x, z), this.bases.deck(x, z), this.outposts.deck(x, z)), this.roads.roof(x, z, p.y)), b = this.bases.nearest({ x, z }); return g + this.cargo.hang + (b.dist < 70 ? 24 : Math.max(this.terrain.attrAt(x, z, 2), this.terrain.attrAt(x + 9, z, 2), this.terrain.attrAt(x - 9, z, 2), this.terrain.attrAt(x, z + 9, 2), this.terrain.attrAt(x, z - 9, 2)) > 20 ? 25 : 9); };
   threat() { return 1 + Math.min(this.level, 12) * .08; }
   get free() { return this.game !== 'campaign'; }                       // free flight and flight school: no enemies, no weapons, no lives
   get armed() { return !this.free || this.game === 'free' && !!this.heli?.t.strike; }      // the A-10 has practice targets in free flight
@@ -133,7 +134,7 @@ class Game {
   // The cargo, destination and mission lists, made from the data.
   fillMenus() {
     $('cargolist').innerHTML = Object.entries(CARGO).map(([k, c]) => `<button data-set="cargo:${k}"><b>${c.name}</b><span>${c.kg ? c.kg.toLocaleString('en-US') + ' kg. ' : ''}${c.note}</span></button>`).join('');
-    const b = this.bases.pads[0], km = o => (Math.hypot(wrapDelta(o.home.x - b.home.x), wrapDelta(o.home.z - b.home.z)) / 1000).toFixed(1); $('destlist').innerHTML = this.outposts.list.map((o, i) => `<button data-set="dest:${i}"><b>${o.name}</b><span>${km(o)} km away, ${Math.round(o.y * 3.281).toLocaleString('en-US')} ft up</span></button>`).join('');
+    const b = this.bases.pads[0], km = o => (Math.hypot(wrapDelta(o.home.x - b.home.x), wrapDelta(o.home.z - b.home.z)) / 1000).toFixed(1); $('destlist').innerHTML = this.outposts.list.map((o, i) => `<button data-set="dest:${i}"><b>${o.name}</b><span>${km(o)} km away, ${o.sea ? 'on the water' : Math.round(o.y * 3.281).toLocaleString('en-US') + ' ft up'}</span></button>`).join('');
     $('missionlist').innerHTML = MISSIONS.map((m, i) => `<button data-mission="${i}"><i></i><b>${i + 1}. ${m.name}</b><span>${m.brief}</span></button>`).join('');
   }
   setMode(m) { this.mode = m; save('mode', m); const h = this.heli; if (this.state === 'pause') { this.input.coll = h.onGround ? 0 : h.fixed ? clamp(h.coll, 0, 1) : clamp(h.thrust / (9.81 * h.t.power), 0, 1); this.aim.yaw = h.yaw; this.aim.pitch = -.08; h.hold = null; if (m === 'beginner') h.engine = true; this.school = this.game === 'school' ? new School(h, m === 'beginner') : null; } else h.engine = m === 'beginner', h.rpm = h.engine ? (h.fixed ? .4 : 1) : 0; this.syncMenu(); }
@@ -161,7 +162,7 @@ class Game {
   // enemies
   newSite(near) {
     const P = this.heli.pos; let p = V(), ok = false;
-    for (let k = 0; k < 40 && !ok; k++) { const a = Math.random() * 6.283, d = near ? 1300 + Math.random() * 500 : 1900 + Math.random() * 2200; p.set(P.x + Math.cos(a) * d, 0, P.z + Math.sin(a) * d); const g = this.terrain.surface(p.x, p.z); p.y = g + 70 + Math.random() * 70; ok = g < 1150 && this.bases.nearest(p).dist > 900 && this.sites.every(s => s.pos.distanceTo(p) > 1200); }
+    for (let k = 0; k < 40 && !ok; k++) { const a = Math.random() * 6.283, d = near ? 1300 + Math.random() * 500 : 1900 + Math.random() * 2200; p.set(P.x + Math.cos(a) * d, 0, P.z + Math.sin(a) * d); const g = this.terrain.surface(p.x, p.z); p.y = g + 70 + Math.random() * 70; ok = g < 1150 && !this.sea.near(p.x, p.z, 250) && this.bases.nearest(p).dist > 900 && this.sites.every(s => s.pos.distanceTo(p) > 1200); }
     const s = { pos: p, drones: [] }, L = this.level, add = (k, n) => { for (let i = 0; i < n; i++) s.drones.push(this.spawn(k, _a.set(p.x + rr(80), p.y + rr(15), p.z + rr(80)), s)); };
     if (L % 5 === 0 && !this.drones.some(d => d.kind === 'carrier')) { s.boss = true; p.y += 60; add('carrier', 1); add('scout', 2); }
     else { add('scout', 2 + Math.min(2, L >> 2)); if (L > 1) add('hunter', 1 + Math.min(3, L >> 2)); if (L > 1 || !near && this.sites.length === 2) add('wing', 1 + Math.min(2, L >> 2)); if (L > 2) add('kamikaze', 1 + Math.min(3, L >> 3)); }
@@ -236,6 +237,7 @@ class Game {
       b.t += dt; b.v.y -= 9.8 * dt; const L = step.copy(b.v).multiplyScalar(dt).length(), dir = _a.copy(step).divideScalar(L); let hit = null, hd = L;
       for (const d of this.drones) { if (d.building) { const a = d.ray(b.p, dir, hd); if (a >= 0 && a < hd) { hd = a; hit = d; } continue; } const to = _b.subVectors(d.pos, b.p), a = clamp(to.dot(dir), 0, L), q = to.addScaledVector(dir, -a).length(); if (q < d.k.r * (this.mode === 'beginner' ? 1.35 : 1.05) && a < hd) { hd = a; hit = d; } }
       if (hit) { hit.hp -= h.t.dmg * (h.fixed && hit.ground && !hit.building ? .8 : hit.k.armour || 1); hit.alert = true; if (hit.site) hit.site.drones.forEach(o => { o.alert = true; }); this.hitFlash = .1; const p = _b.copy(b.p).addScaledVector(dir, hd); for (let i = 0; i < 6; i++) fx.emit(SPARK, p.x, p.y, p.z, hit.vel.x + rr(20), hit.vel.y + rr(20), hit.vel.z + rr(20), .4, .09, .05, 1, .7, .3, 1); if (h.t.strike) this.shellHit(p); if (hit.hp <= 0) this.killDrone(hit, true); return false; }
+      const rig = this.sea.ray(b.p, dir, L); if (rig >= 0) { const p = _b.copy(b.p).addScaledVector(dir, rig); for (let i = 0; i < 6; i++) fx.emit(SPARK, p.x, p.y, p.z, rr(16), rr(16), rr(16), .4, .09, .05, 1, .7, .3, 1); return false; }
       b.p.add(step); const g = this.terrain.surface(b.p.x, b.p.z, b.p.y);
       if (b.p.y < g) { const wet = g <= WATER + .01, c = wet ? .55 : g > 950 ? .75 : .2; for (let i = 0; i < 4; i++) fx.emit(DUST, b.p.x, g + .3, b.p.z, rr(2), 4 + Math.random() * 7, rr(2), .9, .4, 2.4, c, c, c * .92, .6); if (h.t.strike) this.shellHit(b.p, g, c); return false; }
       if (b.n % 2 === 0) str.push({ a: b.p.clone().addScaledVector(dir, -16), b: b.p, w: .07, c: [16, 7, 1.6] }); return b.t < 2.2;
@@ -245,7 +247,7 @@ class Game {
       m.t += dt; if (!this.drones.includes(m.d)) m.d = null; const s0 = m.v.length(), s = Math.min(270, s0 + 190 * dt), dir = m.v.clone().divideScalar(s0);
       if (m.d && m.t > .15) { const w = _b.copy(m.d.vel).multiplyScalar(m.d.pos.distanceTo(m.p) / Math.max(s, 60)).add(m.d.pos).sub(m.p).normalize(), an = Math.acos(clamp(w.dot(dir), -1, 1)); if (an > 1e-3) dir.lerp(w, Math.min(1, 3.2 * dt / an)).normalize(); }
       m.v.copy(dir).multiplyScalar(s); const n = Math.ceil(s * dt / 1.5); for (let i = 0; i < n; i++) { const k = i / n; fx.emit(SMOKE, m.p.x + m.v.x * dt * k, m.p.y + m.v.y * dt * k, m.p.z + m.v.z * dt * k, rr(1), rr(1), rr(1), 1.6 + Math.random(), .25, 2.1, .62, .62, .64, .5); } m.p.addScaledVector(m.v, dt); fx.emit(FLASH, m.p.x - dir.x * 1.4, m.p.y - dir.y * 1.4, m.p.z - dir.z * 1.4, m.v.x, m.v.y, m.v.z, .05, .8, 1.3, 1, .6, .25, 1);
-      m.mesh.position.copy(m.p); m.mesh.lookAt(_a.copy(m.p).add(dir)); let boom = m.t > 9 || m.p.y < this.terrain.surface(m.p.x, m.p.z, m.p.y);
+      m.mesh.position.copy(m.p); m.mesh.lookAt(_a.copy(m.p).add(dir)); let boom = m.t > 9 || this.sea.hit(m.p, m.v, dt) || m.p.y < this.terrain.surface(m.p.x, m.p.z, m.p.y);
       if (m.d && m.d.pos.distanceTo(m.p) < m.d.k.r + s * dt) { const d = m.d; d.hp -= 160; this.hitFlash = .3; if (d.hp <= 0) this.killDrone(d, true); boom = true; }
       if (boom) { fx.explosion(m.p, .9); this.snd.boom(m.p.distanceTo(h.pos)); this.scene.remove(m.mesh); } return !boom;
     });
@@ -325,7 +327,7 @@ class Game {
   // Tunnel walls, bridge decks, piers and towers, tested at the tips of the aircraft.
   structures(dt) {
     const h = this.heli; for (const [x, y, z] of h.t.tips ? h.t.tips : h.fixed ? [[0, 0, -3.4], [-5.6, 0, -.3], [5.6, 0, -.3], [0, 1.6, 5.8], [0, 0, 0]] : [[0, 0, -6], [-h.ro.R, h.ro.y - .25, 0], [h.ro.R, h.ro.y - .25, 0], [0, h.ro.y - .25, -h.ro.R], [0, h.ro.y - .65, 8], [0, h.ro.y + .15, 0]]) {
-      const q = this.roads.hit(_b.set(x, y, z).applyQuaternion(h.q).add(h.pos)); if (!q) continue;
+      const q = this.roads.hit(_b.set(x, y, z).applyQuaternion(h.q).add(h.pos)); if (this.sea.hit(_b, h.vel, dt)) { this.crash('Hit an offshore structure'); return true; } if (!q) continue;
       if (q.kind === 'bridge') { if (h.onGround && y < 1) continue; this.crash('Hit a bridge'); return true; }
       if (this.mode === 'advanced' || Math.abs(q.v) > 34 || q.s < 6 || q.s > q.t.L - 6) { this.crash('Hit the tunnel wall'); return true; }
       const c = Math.sign(q.v) * (Math.abs(q.v) > 12 ? 1 : .2), vx = h.vel.x * -q.t.uz + h.vel.z * q.t.ux, k = vx * c > 0 ? -vx * 1.4 : 0;      // beginner: scrape along and get pushed back
@@ -392,7 +394,7 @@ class Game {
       this.camOff = this.camOff || V(); const off = want.sub(h.pos); if (this.camSnap) { this.camOff.copy(off); this.camSnap = false; } else this.camOff.lerp(off, 1 - Math.exp(-14 * dt)); c.position.copy(h.pos).add(this.camOff); _c.copy(c.position).addScaledVector(dir, back); _c.y -= 8 * sl; if (turned) _c.lerp(_v.copy(h.pos).setY(h.pos.y + 1 - 5 * sl), turned); c.lookAt(_c);
       if (this.mode === 'advanced') c.rotateZ(Math.atan2(-V(1, 0, 0).applyQuaternion(h.q).y, 1) * -.25);
     }
-    if (!inside) this.roads.camera(c.position, h.pos);
+    if (!inside) { this.roads.camera(c.position, h.pos); this.sea.camera(c.position, h.pos); }
     const s = h.shake * .02; if (s > 1e-4) { c.rotateX(rr(s)); c.rotateY(rr(s)); } const f = inside ? (c.aspect < 1.2 ? 82 : 72) : 62 + clamp(h.speed - 40, 0, 40) * .2; if (Math.abs(c.fov - f) > .05) { c.fov = damp(c.fov, f, inside ? 12 : 2, dt); c.updateProjectionMatrix(); }
   }
   frame() {

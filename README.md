@@ -87,7 +87,7 @@ Dive from about 1.5 km, put the ring on the target, fire in short bursts and pul
 one appears somewhere else. Land on a runway to repair and reload. The A-10 carries no cargo.
 
 
-There are no enemies, weapons, points or lives, and you restart as often as you like. Choose a cargo and one of six places to bring it, each with a landing
+There are no enemies, weapons, points or lives, and you restart as often as you like. Choose a cargo and one of ten places to bring it, each with a landing
 platform and orange smoke. **Cargo** in the pause menu changes both at any time.
 
 | Cargo | Weight | Viper | Venom | AS350 | Mustang |
@@ -97,6 +97,11 @@ platform and orange smoke. **Cargo** in the pause menu changes both at any time.
 | Fuel drums | 900 kg | Yes | Yes | Yes | |
 | Timber | 1,400 kg | Yes | Yes | Yes | |
 | Mountain cabin | 2,600 kg | | Yes | | |
+
+**On the water.** Four of the places stand in the lakes: a supply ship, a jack-up rig, a drilling rig and a group of linked platforms. Each has a helideck.
+The rest is solid, so keep clear of the cranes, masts and legs. The way in from the nearest base is the open side. Fly in slowly, stop above the deck and come straight
+down; in beginner mode the helicopter climbs over the masts by itself when it moves faster than a walk. They are there in the campaign too.
+Parcels from the Mustang float, so one that lands in the water close by still counts.
 
 **Helicopters** carry the load on a rope:
 
@@ -349,6 +354,7 @@ and dashed amber are tunnels.
 | `src/cockpit.js`, `src/touch.js` | First-person cockpits; touch sliders and tilt sensor |
 | `src/missions.js` | The campaign: the list of missions, their tasks, and where they take place |
 | `src/cargo.js` | Free flight: outposts, cargo, the sling and the parcels |
+| `src/offshore.js` | The ship and rigs on the lakes: where they stand, their helidecks and collisions |
 | `src/recover.js` | Brings the flight back when a device drops the graphics, and saves graphics memory on phones |
 | `src/targets.js` | Free flight: target areas with buildings and tanks for the A-10 |
 | `src/drones.js`, `src/tanks.js` | Models and behaviour of the drones and tanks |

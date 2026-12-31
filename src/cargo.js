@@ -62,8 +62,10 @@ export class Outposts {
     const G = new THREE.Group(), a = new THREE.Mesh(mergeGeometries(k.g), this.mat), b = new THREE.Mesh(mergeGeometries(k.glow), this.glow), c = new THREE.Mesh(new THREE.CircleGeometry(PAD, 40).rotateX(-Math.PI / 2), this.deckM); a.castShadow = a.receiveShadow = c.receiveShadow = true; G.add(a, b, c); G.position.set(x, y, z); scene.add(G);
     return { name: P.name, kind: K, x, y, z, home: { x, z }, G, ob };
   }
-  update(p) { for (const o of this.list) { o.x = p.x + wrapDelta(o.home.x - p.x); o.z = p.z + wrapDelta(o.home.z - p.z); o.G.position.set(o.x, o.y, o.z); o.G.visible = Math.hypot(o.x - p.x, o.z - p.z) < 5000; } }
-  deck(x, z) { for (const o of this.list) if ((x - o.x) ** 2 + (z - o.z) ** 2 < PAD * PAD) return o.y; return -1e9; }
+  // The offshore places join the list, and look after their own models.
+  join(sea) { this.sea = sea; this.list.push(...sea.list); }
+  update(p) { this.sea?.update(p); for (const o of this.list) { if (o.sea) continue; o.x = p.x + wrapDelta(o.home.x - p.x); o.z = p.z + wrapDelta(o.home.z - p.z); o.G.position.set(o.x, o.y, o.z); o.G.visible = Math.hypot(o.x - p.x, o.z - p.z) < 5000; } }
+  deck(x, z, y) { for (const o of this.list) if (!o.sea && (x - o.x) ** 2 + (z - o.z) ** 2 < PAD * PAD) return o.y; return this.sea ? this.sea.deck(x, z, y) : -1e9; }
   hit(p, r) { for (const o of this.list) { const u = p.x - o.x, v = p.z - o.z; if (Math.abs(u) > 60 || Math.abs(v) > 60) continue; for (const [a, b, R, top] of o.ob) if (Math.hypot(u - a, v - b) < R + r && p.y - 2 < o.y + top) return true; } return false; }
 }
 
@@ -123,7 +125,7 @@ export class Cargo {
   }
   update(dt) {
     const g = this.g, h = g.heli; this.near = false; if (this.state === 'none' || !this.k?.kg) return; if (dt <= 0) return;
-    const D = this.dest, dd = Math.hypot(h.pos.x - D.x, h.pos.z - D.z); if (dd < 2200 && Math.random() < dt * 16) g.fx.emit(0, D.x + 9.5, D.y + .6, D.z - 5, 1.4, 5, .6, 5, .7, 5.5, .95, .42, .12, .5);           // orange smoke marks the place
+    const D = this.dest, dd = Math.hypot(h.pos.x - D.x, h.pos.z - D.z); if (dd < 2200 && Math.random() < dt * 16) g.fx.emit(0, D.x + (D.r || PAD) * .79, D.y + .6, D.z - (D.r || PAD) * .42, 1.4, 5, .6, 5, .7, 5.5, .95, .42, .12, .5);           // orange smoke marks the place
     if (this.state === 'air') { this.air(dt); return; }
     if (h.dead) { this.on = false; this.rope.visible = false; h.sling = null; return; }
     // the load: gravity, air drag, the rope, the ground
@@ -141,7 +143,7 @@ export class Cargo {
     if (this.on) this.yaw += Math.atan2(Math.sin(h.yaw - this.yaw), Math.cos(h.yaw - this.yaw)) * Math.min(1, .5 * dt); this.draw();
     const wet = p.y <= WATER + .1 && g.terrain.height(p.x, p.z) < WATER - .3;
     if (wet || hit > this.k.brittle) { g.hud.say(wet ? 'LOAD LOST IN THE WATER' : 'LOAD BROKEN: SET IT DOWN MORE GENTLY', CORAL, 4); g.snd.hit(); this.load(this.id, D); g.hud.say(`A new one is waiting at ${this.base.name}`, AMBER, 5); return; }
-    if (this.ground && Math.hypot(p.x - D.x, p.z - D.z) < PAD + 1 && v.length() < 1.2) { const m = this.m; this.done(this.k.kg); this.m = null; this.gone ||= []; this.gone.push(m); if (this.gone.length > 6) g.scene.remove(this.gone.shift()); this.load(this.id, this.dest); g.hud.say(`Next load is waiting at ${this.base.name}`, AMBER, 7); return; }
+    if (this.ground && Math.hypot(p.x - D.x, p.z - D.z) < (D.r || PAD) + 1 && v.length() < 1.2) { const m = this.m; this.done(this.k.kg); this.m = null; this.gone ||= []; this.gone.push(m); if (this.gone.length > 6) g.scene.remove(this.gone.shift()); this.load(this.id, this.dest); g.hud.say(`Next load is waiting at ${this.base.name}`, AMBER, 7); return; }
     if (!this.on) {
       this.away = Math.max(0, this.away - dt); const x = H.x - p.x, z = H.z - p.z, y = H.y - p.y - this.height; this.near = Math.hypot(x, z) < 60;
       if (!this.away && Math.hypot(x, z) < 4.5 && y > 0 && y < ROPE + .5 && h.speed < 5 && !h.onGround) { this.on = true; g.snd.beep(700, .1); g.hud.say('LOAD HOOKED: CLIMB SLOWLY', LIME, 4); }
@@ -157,8 +159,8 @@ export class Cargo {
     this.drops = this.drops.filter(d => {
       if (d.down) { d.down += dt; d.chute.scale.y = Math.max(.08, 1 - d.down * .8); d.chute.position.y = d.p.y + 3 * Math.max(0, 1 - d.down * .9); if (d.down < 20) return true; g.scene.remove(d.m, d.chute); return false; }
       d.t += dt; this.fall(d.p, d.v, d.t, dt); const open = clamp((d.t - .7) * 1.4, 0, 1); d.chute.visible = open > 0; d.chute.scale.setScalar(Math.max(.05, open)); d.chute.position.copy(d.p); d.chute.position.y += 3.2; d.m.position.copy(d.p);
-      const D = this.dest, y = Math.max(T.surface(d.p.x, d.p.z), g.outposts.deck(d.p.x, d.p.z)); if (d.p.y > y + .3) return true; d.p.y = y + .3; d.m.position.copy(d.p); d.down = .01; const m = Math.round(Math.hypot(d.p.x - D.x, d.p.z - D.z));
-      if (T.height(d.p.x, d.p.z) < WATER - .3 && y <= WATER + .1) g.hud.say('PARCEL LOST IN THE WATER', CORAL, 4); else if (m < DROP_R) this.done(Math.round(this.k.kg / 3)); else g.hud.say(`PARCEL MISSED BY ${m} m`, AMBER, 4); return true;
+      const D = this.dest, y = Math.max(T.surface(d.p.x, d.p.z), g.outposts.deck(d.p.x, d.p.z, d.p.y + 1)); if (d.p.y > y + .3) return true; d.p.y = y + .3; d.m.position.copy(d.p); d.down = .01; const m = Math.round(Math.hypot(d.p.x - D.x, d.p.z - D.z));
+      if (!(D.sea && m < DROP_R) && T.height(d.p.x, d.p.z) < WATER - .3 && y <= WATER + .1) g.hud.say('PARCEL LOST IN THE WATER', CORAL, 4); else if (m < DROP_R) this.done(Math.round(this.k.kg / 3)); else g.hud.say(`PARCEL MISSED BY ${m} m`, AMBER, 4); return true;
     });
     if (this.parcels < 3 && h.onGround && h.speed < 1.5 && g.bases.onRunway(g.bases.nearest(h.pos).pad, h.pos.x, h.pos.z, 25)) { this.parcels = 3; this.hang3(); g.hud.say('THREE PARCELS LOADED', LIME, 3); }
   }
