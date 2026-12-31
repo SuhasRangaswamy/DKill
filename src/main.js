@@ -55,7 +55,7 @@ class Game {
     status('Filling the sky', .95); await breathe(); this.atmo = new Atmosphere(r); this.fx = new Particles();
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.camera.near = 10; sun.shadow.camera.far = 1200; sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; s.add(sun, sun.target);
     this.scene.environmentIntensity = 1; droneLibrary(); this.input = new Input(this.canvas); this.hud = new Hud($('hud')); this.snd = new Sound(); this.input.onUnlock = () => { if (this.state === 'play') this.pause(); };
-    this.input.capture = load('mouse', 'free') === 'capture'; $('pausebtn').onclick = e => { e.currentTarget.blur(); this.pause(); };
+    this.input.capture = load('mouse', 'free') === 'capture'; const sl = $('sens'), feel = v => { v = clamp(Math.round(+v / 10) * 10 || 100, 50, 150); this.input.sens = v / 100; sl.value = v; sl.style.setProperty('--at', v - 50 + '%'); $('sensnow').textContent = v + '%' + (v === 100 ? ' (normal)' : ''); return v; }; feel(load('sens', 100)); sl.oninput = () => save('sens', feel(sl.value)); $('pausebtn').onclick = e => { e.currentTarget.blur(); this.pause(); };
     this.cabin = new Cockpit(); if (isTouch) this.setupTouch();
     this.makeMap(); this.setHeli(this.type); this.applyQuality(); this.setTime(+load('time', 0) || 0); let rt = 0; addEventListener('resize', () => { if (!isTouch) { this.resize(); return; } clearTimeout(rt); rt = setTimeout(() => this.resize(), 200); });          // a phone's browser bars slide in and out in many small steps
      this.fillMenus(); this.wireMenu();
@@ -298,7 +298,7 @@ class Game {
     cmd.yaw = this.aim.yaw = Math.atan2(-to.x, -to.z); cmd.pitch = this.aim.pitch = Math.asin(clamp(to.y, -.5, .6));
   }
   planeStep(dt) {
-    const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null;
+    const h = this.heli, I = this.input, active = this.state === 'play' && !h.dead; let cmd = null, ctl = null; h.sens = I.sens;
     if (!active && h.onGround) { h.animate(dt); if (h.engine) h.rpm = damp(h.rpm, .38, 1, dt); return; }
     if (this.mode === 'beginner' || !active) { cmd = active ? I.planeBeginner(this.aim, dt, h) : { yaw: h.yaw, pitch: .05, speed: 110 }; cmd.floor = this.floor; cmd.bases = this.bases; if (active) this.settle(cmd); if (active) cmd.tunnel = this.tunnelGuide(dt); }
     else { ctl = I.planeAdvanced(dt, h); if (I.hit('KeyI')) this.toggleEngine(); }

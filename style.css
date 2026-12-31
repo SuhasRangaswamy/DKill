@@ -29,6 +29,13 @@ button:disabled { opacity: .42; cursor: default; } button:disabled:hover { backg
 #cargolist { margin-top: 14px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .row button { flex: 1; text-align: center; padding: 8px 6px; }
+#sensnow { float: right; color: var(--ink); }
+#sens { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 36px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+#sens::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--amber) var(--at, 50%), rgba(238, 244, 241, .2) var(--at, 50%)); }
+#sens::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--amber) var(--at, 50%), rgba(238, 244, 241, .2) var(--at, 50%)); }
+#sens::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border: 0; border-radius: 50%; background: var(--amber); }
+#sens::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--amber); }
+#sens:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
 .keys { margin-top: 12px; display: grid; gap: 5px; color: var(--mute); font-size: 14px; }
 .keys p { margin: 0; }
 kbd { display: inline-block; font: inherit; font-size: 12px; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 0 7px; margin-right: 4px; background: rgba(238, 244, 241, .08); }

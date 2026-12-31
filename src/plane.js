@@ -8,8 +8,8 @@ const G = 9.81, STALL = .27;
 const v = () => new THREE.Vector3(), V3 = a => new THREE.Vector3(...a);
 // wheel: lowest point; sit, tilt: how it stands; main, third: wheels (third is a tail wheel or a nose wheel); hard: parts that must not touch; drag, push: engine and airframe; roll: rolling speed; flap: angle
 const SPEC = {
-  mustang: { wheel: -1.943, sit: 1.85, tilt: .214, main: [[-1.78, -1.943, -.6], [1.78, -1.943, -.6]], third: [0, -.96, 3.92], hard: [[-5.6, 0, .6], [5.6, 0, .6], [0, -1.12, 1.4], [0, .1, 5.9], [0, -.6, -2.6]], prop: [0, -1.7, -3], inertia: [3, 5, 2.2], drag: .021, push: V => Math.min(4.9, 205 / Math.max(V, 1)), swing: 1, roll: 2.15, flap: .82 },
-  a10: { wheel: -2.45, sit: 2.36, tilt: 0, main: [[-2.6, -2.45, .5], [2.6, -2.45, .5]], third: [.34, -2.43, -4.9], nose: true, hard: [[-8.7, .1, -.6], [8.7, .1, -.6], [0, -.95, 0], [0, 0, 8.1], [0, -.9, -6.6]], inertia: [9, 14, 9], drag: .036, push: V => 4.9 * (1 - V / 700), swing: 0, roll: 1.75, flap: .5 },
+  mustang: { wheel: -1.943, sit: 1.85, tilt: .214, main: [[-1.78, -1.943, -.6], [1.78, -1.943, -.6]], third: [0, -.96, 3.92], hard: [[-5.6, 0, .6], [5.6, 0, .6], [0, -1.12, 1.4], [0, .1, 5.9], [0, -.6, -2.6]], prop: [0, -1.7, -3], inertia: [3, 5, 2.2], drag: .021, push: V => Math.min(4.9, 205 / Math.max(V, 1)), swing: 1, roll: 2.55, flap: .82 },
+  a10: { wheel: -2.45, sit: 2.36, tilt: 0, main: [[-2.6, -2.45, .5], [2.6, -2.45, .5]], third: [.34, -2.43, -4.9], nose: true, hard: [[-8.7, .1, -.6], [8.7, .1, -.6], [0, -.95, 0], [0, 0, 8.1], [0, -.9, -6.6]], inertia: [9, 14, 9], drag: .036, push: V => 4.9 * (1 - V / 700), swing: 0, roll: 2.1, flap: .5 },
 };
 for (const k in SPEC) { const s = SPEC[k]; for (const n of ['main', 'hard']) s[n] = s[n].map(V3); for (const n of ['third', 'prop', 'inertia']) if (s[n]) s[n] = V3(s[n]); }
 const v1 = v(), v2 = v(), v3 = v(), v4 = v(), right = v(), lift = v(), air = v(), qi = new THREE.Quaternion(), qd = new THREE.Quaternion(), ax = v();
@@ -30,7 +30,7 @@ export class Plane {
     this.pos.copy(p); this.pos.y += this.s.sit; this.vel.set(0, 0, 0); this.w.set(0, 0, 0);
     this.q.setFromAxisAngle(ax.set(0, 1, 0), yaw).multiply(qd.setFromAxisAngle(ax.set(1, 0, 0), this.s.tilt));            // the Mustang sits on its tail wheel
     this.rpm = running ? .4 : 0; this.engine = running; this.coll = 0; this.hp = this.t.hp; this.ammo = this.t.gun; this.msl = 0; this.gearDown = true; this.gearPos = 1; this.flap = 0; this.flapPos = 0; this.brake = 0;
-    this.onGround = true; this.vrs = 0; this.shake = 0; this.dead = false; this.impact = 0; this.agl = 0; this.load = 1; this.thrust = 0; this.speed = 0; this.air = 0; this.alpha = 0; this.stall = 0; this.assist = null; this.guard = false; this.axes();
+    this.onGround = true; this.vrs = 0; this.shake = 0; this.dead = false; this.impact = 0; this.agl = 0; this.load = 1; this.thrust = 0; this.speed = 0; this.air = 0; this.alpha = 0; this.stall = 0; this.assist = null; this.guard = false; this.sens ??= 1; this.axes();
   }
   axes() { this.up.set(0, 1, 0).applyQuaternion(this.q); this.fwd.set(0, 0, -1).applyQuaternion(this.q); this.yaw = Math.atan2(-this.fwd.x, -this.fwd.z); right.set(1, 0, 0).applyQuaternion(this.q); }
   get bank() { return Math.atan2(-v4.set(1, 0, 0).applyQuaternion(this.q).y, this.up.y); }          // right wing down is positive
@@ -75,7 +75,7 @@ export class Plane {
       for (const s of [0, Math.PI]) if (cmd.bases.onRunway(b, this.pos.x, this.pos.z, 4) && Math.abs(wrap(b.yaw + s - this.yaw)) < .5 && Math.abs(wrap(cmd.yaw - this.yaw)) < .7) yawT = b.yaw + s + clamp((z - RUNWAY.z) * (s ? -1 : 1) * .02, -.15, .15);
       const e = wrap(yawT - this.yaw); rudder = clamp(-e * 2.4 + this.w.y * .7, -1, 1);
       const taxi = Math.abs(e) > .3; this.coll = damp(this.coll, cmd.go ? (taxi ? clamp((7 - V) * .12, 0, .45) : 1) : 0, 2, dt); this.brake = !cmd.go ? 1 : taxi && V > 9 ? .6 : 0;
-      this.ctl = { pitch: V > 25 && cmd.go ? .12 : -.3, roll: clamp(bank * -1.5, -1, 1), yaw: rudder };
+      this.ctl = { pitch: V > 25 && cmd.go ? .12 : this.s.nose ? .1 : -.3, roll: clamp(bank * -1.5, -1, 1), yaw: rudder };
       return { n: null, pitch: this.ctl.pitch, roll: this.ctl.roll, yaw: rudder };
     }
     if (this.onGround || this.agl < 25 && !cmd.slow) pitchT = Math.max(pitchT, .11);
@@ -103,8 +103,9 @@ export class Plane {
     // bank no further than the lift available at this speed can carry, with some kept for climbing
     const lifts = .00295 * V * V * (.25 + 5 * (STALL - .045) + .5 * this.flapPos) / G, most = Math.min(1.32 * low, Math.acos(clamp((1.12 + clamp((pitchT - path) * V * .12, 0, 1.6)) / Math.max(lifts, 1), .2, 1)));
     const bankT = clamp(-Math.atan(clamp(dy * 1.5, -1.1, 1.1) * V / G), -most, most), cb = Math.max(.24, Math.cos(bank));
-    const n = clamp(Math.cos(pitch) / cb + dp * V * 1.9 / G * Math.max(.35, Math.cos(bank)), -1.6, 6.8);
-    const roll = clamp((bankT - bank) * 1.7 + this.w.z * .12, -1, 1);
+    const spin = cmd.roll && !ap && !tn && !this.guard && this.agl > 120 && V > 65, over = spin || this.up.y < 0;                // a full roll, or on the way back from one
+    const n = over ? clamp(this.up.y * (1 + dp * V * 1.2 / G), -1.5, 3) : clamp(Math.cos(pitch) / cb + dp * V * 1.9 / G * Math.max(.35, Math.cos(bank)), -1.6, 6.8);
+    const roll = spin ? cmd.roll : clamp(wrap(bankT - bank) * 1.7 / Math.max(1, this.sens) + this.w.z * .18, -1, 1);
     this.coll = damp(this.coll, clamp((speed - V) * .09 + .42 + pitchT * 1.2, 0, cmd.boost || this.guard ? 1.3 : 1), 2.5, dt);
     rudder = clamp(-dy * 2, -.35, .35) * smoothstep(.35, .05, Math.abs(dy)); this.ctl = { pitch: clamp(-(n - 1) / 5, -1, 1), roll, yaw: rudder };
     return { n, roll, yaw: rudder, soft: true };
@@ -130,7 +131,7 @@ export class Plane {
     // stick -> turn rates
     const auth = smoothstep(9, 42, V), aMax = s.soft ? STALL - .045 : STALL + .035, n = s.n ?? this.up.y - s.pitch * (s.pitch < 0 ? 6.2 : 3.4);
     const aT = clamp((n * G / Math.max(Q, .5) / near - .25 - .5 * this.flapPos) / 5, -.2, aMax);
-    let rx = (L - G * this.up.y) / Math.max(V, 14) + 3.4 * (aT - alpha), ry = G * right.y / Math.max(V, 20) - 2.4 * beta - s.yaw * .34, rz = -s.roll * this.s.roll * smoothstep(12, 70, V) + beta * .25;
+    let rx = (L - G * this.up.y) / Math.max(V, 14) + 3.4 * (aT - alpha), ry = G * right.y / Math.max(V, 20) - 2.4 * beta - s.yaw * .34, rz = -s.roll * this.s.roll * (cmd && (this.guard || this.assist || cmd.tunnel) ? Math.max(1, this.sens) : this.sens) * smoothstep(12, 70, V) + beta * .25;
     if (this.onGround) { rx = (s.n == null ? -s.pitch * .75 : clamp(n - 1, -.4, 1) * .5) * auth; ry = -s.yaw * .45 * auth - 1.4 * beta; }
     if (!cmd && this.engine) { const swing = this.s.swing * clamp(this.coll, 0, 1) * (1 - smoothstep(20, 75, V)); ry += .13 * swing * smoothstep(3, 14, V); if (!this.onGround) rz += .25 * swing; }     // propeller torque pulls left
     if (this.stall > .05) { const k = this.stall * .9; rx += (Math.random() - .5) * k * 2 - .5 * this.stall; rz += (Math.random() - .5) * k * 5 + Math.sign(beta || .1) * this.stall * .7; this.shake = Math.max(this.shake, this.stall * .8); }

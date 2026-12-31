@@ -48,6 +48,7 @@ Open <http://localhost:8123>. The first start builds the world, which takes abou
 | `V` / `T` / `Esc` | Cockpit view / time of day / pause |
 
 - **Beginner** mode works a helicopter's pedals for you, and an instructor helps in the planes. Change it under **Controls**.
+- **Too twitchy or too slow?** Move the slider under **Controls → Steering sensitivity**.
 - **Phone:** hold it sideways, tilt to fly and use the throttle slider. Prefer not to tilt? Choose **Controls → On-screen stick**.
 - **iPhone full screen:** tap **Share → Add to Home Screen** and open the game from there.
 

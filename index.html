@@ -99,6 +99,8 @@
     <button data-set="mode:beginner"><b>Beginner</b><span>Helicopters: real controls, automatic pedals. Planes: point and fly.</span></button>
     <button data-set="mode:advanced"><b>Advanced</b><span>Real controls. Nothing flies itself. Score × 1.5.</span></button>
   </div>
+  <h2><label for="sens">Steering sensitivity</label> <output id="sensnow" for="sens">100%</output></h2>
+  <input id="sens" type="range" min="50" max="150" step="10" value="100">
   <div data-input="touch"><h2>Motion sensor</h2><div class="row"><button data-set="tilt:on">Tilt to fly</button><button data-set="tilt:off">On-screen stick</button></div></div>
   <div data-input="desk"><h2>Mouse</h2><div class="row"><button data-set="mouse:free">Free pointer</button><button data-set="mouse:capture">Captured</button></div></div>
   <h2>How to fly the <span data-now="heli"></span></h2>
@@ -108,8 +110,8 @@
   <div class="keys" data-keys="advanced" data-input="touch" data-craft="heli"><p>Throttle slider: stays where you leave it</p><p>Yaw slider: torque pedals</p><p>Tilt the phone: cyclic (forward, back, bank)</p><p>Drag on the empty screen: look around</p><p>Yaw switches off in forward flight; bank to turn</p><p>Tap ENGINE to start</p></div>
   <div class="keys" data-keys="beginner" data-input="desk" data-craft="plane"><p><kbd>W</kbd> take off, fly fast. Keep holding for full power</p><p><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> turn</p><p><kbd>R</kbd><kbd>F</kbd> or <kbd>↑</kbd><kbd>↓</kbd> climb, dive</p><p><kbd>S</kbd> slow down; near a runway it lands itself</p></div>
   <div class="keys" data-keys="advanced" data-input="desk" data-craft="plane"><p><kbd>I</kbd> engine on, off</p><p><kbd>W</kbd><kbd>S</kbd> throttle</p><p><kbd>Arrows</kbd> stick: <kbd>↓</kbd> raises the nose</p><p><kbd>A</kbd><kbd>D</kbd> rudder</p><p><kbd>G</kbd> gear, <kbd>R</kbd> flaps, <kbd>B</kbd> brakes</p></div>
-  <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Throttle slider up: take off and fly fast. It stays where you leave it</p><p>Tilt the phone: turn, climb and dive</p><p>Drag on the empty screen: look around</p><p>Throttle slider down: slow; near a runway it lands itself, then brakes</p><p>Yaw slider: steer on the ground</p></div>
-  <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Throttle slider: stays where you leave it; at the bottom it brakes on the ground</p><p>Yaw slider: steer on the ground</p><p>Tilt the phone: bank and pitch</p><p>Drag on the empty screen: look around</p><p>Gear and flaps move by themselves</p></div>
+  <div class="keys" data-keys="beginner" data-input="touch" data-craft="plane"><p>Throttle slider up: take off and fly fast. It stays where you leave it</p><p>Tilt the phone: turn, climb and dive. Tilt all the way to roll right over</p><p>Drag on the empty screen: look around</p><p>Throttle slider down: slow; near a runway it lands itself, then brakes</p><p>Yaw slider: steer on the ground</p></div>
+  <div class="keys" data-keys="advanced" data-input="touch" data-craft="plane"><p>Tap ENGINE to start</p><p>Throttle slider: stays where you leave it; at the bottom it brakes on the ground</p><p>Yaw slider: steer on the ground</p><p>Tilt the phone: bank and pitch. Tilt all the way to roll right over</p><p>Drag on the empty screen: look around</p><p>Gear and flaps move by themselves</p></div>
   <div class="keys more" data-input="desk"><p><kbd>Space</kbd> guns; in free flight, release the cargo</p><p data-input="desk" data-craft="heli"><kbd>Shift</kbd> missile</p><p><kbd>Mouse</kbd> look around</p><p><kbd>V</kbd> cockpit view</p><p><kbd>T</kbd> time of day</p><p><kbd>Esc</kbd> or <kbd>P</kbd> pause</p></div>
   <p class="foot">Stop on a helipad (or a runway in a plane) to repair and rearm.</p>
 </section>
